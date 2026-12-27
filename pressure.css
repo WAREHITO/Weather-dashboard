@@ -1,0 +1,191 @@
+.pressure-0 {
+  --status: #58dbb8;
+  --tint: #103431;
+}
+.pressure-1 {
+  --status: #80c4ff;
+  --tint: #172e50;
+}
+.pressure-2 {
+  --status: #ffdb66;
+  --tint: #3b341e;
+}
+.pressure-3 {
+  --status: #ffa666;
+  --tint: #482f24;
+}
+.pressure-4 {
+  --status: #ff8098;
+  --tint: #492331;
+}
+.charm {
+  color: var(--status);
+  width: 32px;
+  height: 36px;
+}
+.pressureSummary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  text-align: left;
+  color: #dae3f3;
+}
+.pressureSummary.missing {
+  color: var(--muted);
+}
+.pressureSummary b {
+  color: var(--status);
+  white-space: nowrap;
+}
+#key {
+  padding-top: 2px;
+  padding-bottom: 10px;
+}
+#key .pressureSummary {
+  border-radius: 7px;
+  min-height: 52px;
+  padding: 4px 12px 4px 7px;
+  background: var(--tint);
+}
+#key b {
+  font-size: 15px;
+}
+#key .charm {
+  width: 39px;
+  height: 44px;
+}
+.bands .cell {
+  min-width: 0;
+  min-height: 54px;
+}
+.hourCharm {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: var(--status);
+  background: var(--tint);
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px 0;
+  border-radius: 0;
+}
+.hourCharm:hover,
+.selected .hourCharm {
+  background: var(--tint);
+  box-shadow: inset 0 -3px var(--status);
+  filter: brightness(1.14);
+}
+.hourCharm .charm {
+  width: 29px;
+  height: 32px;
+}
+.hourCharm b {
+  font-weight: 550;
+  font-size: 11px;
+  letter-spacing: -0.04em;
+}
+.hourCharm sup {
+  position: absolute;
+  right: 2px;
+  top: 1px;
+  font-size: 12px;
+}
+#readout {
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+.pressureGuide[open] {
+  width: 100%;
+}
+.pressureGuide summary {
+  color: #91b7ff;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pressureGuide p {
+  padding: 10px 0;
+}
+.pressureGuide > div {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--grid);
+  padding: 6px 0;
+  justify-content: space-between;
+  gap: 5px;
+}
+.week > div {
+  grid-template-columns: 1.1fr 0.7fr 1.45fr 1fr 1fr minmax(300px, 4fr);
+}
+.week > div > .pressureHeader,
+.week > div > .pressureSummary {
+  text-align: left;
+  margin-left: 14px;
+}
+.week .pressureSummary {
+  font-size: 12px;
+}
+.week .pressureSummary b {
+  min-width: 4.5em;
+}
+@media (min-width: 1270px) and (max-width: 1640px) {
+  .hourCharm b {
+    font-size: 10px;
+    letter-spacing: -0.075em;
+  }
+}
+@media (max-width: 800px), (min-width: 951px) and (max-width: 1110px) {
+  .week > div {
+    grid-template-columns: 1.2fr 1fr 1.5fr 1fr 0.8fr;
+    row-gap: 5px;
+  }
+  .week > div > .pressureSummary {
+    grid-column: 1/-1;
+    margin-left: 0;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--tint);
+  }
+  .pressureHeader {
+    display: none;
+  }
+  .week .pressureSummary b {
+    min-width: auto;
+  }
+  .pressureGuide > div {
+    flex-direction: column;
+    align-items: start;
+  }
+  .pressureGuide small {
+    padding-left: 40px;
+  }
+  #key small {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  #key .pressureSummary {
+    width: 100%;
+    font-size: 12px;
+    padding-right: 7px;
+    gap: 6px;
+    min-height: 54px;
+  }
+  #key .charm {
+    width: 34px;
+    height: 38px;
+  }
+  #key b {
+    font-size: 13px;
+  }
+  #quote small {
+    max-width: none;
+  }
+  .week .pressureSummary {
+    gap: 6px;
+  }
+  .week .pressureSummary .charm {
+    width: 27px;
+    height: 30px;
+  }
+}

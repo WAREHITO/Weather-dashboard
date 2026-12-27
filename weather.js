@@ -1,6 +1,6 @@
+import { applyPressure } from './pressure.js'
 export const models = ['jma_msm', 'jma_gsm', 'ecmwf_ifs025', 'gfs_seamless', 'icon_seamless']
 export const names = ['MSM', 'GSM', 'ECMWF', 'GFS', 'ICON']
-export const levels = ['安定', 'やや注意', '注意', '警戒']
 export const valid = Number.isFinite
 export const jst = (ms = Date.now()) => new Date(ms + 32400000).toISOString().slice(0, 16)
 export const moment = (t) => Date.parse(t + ':00+09:00')
@@ -20,18 +20,16 @@ export const fields = {
   sun: 'sunshine_duration',
 }
 
-export function forecastUrl(city, model) {
+export function forecastUrl(city) {
   const params = new URLSearchParams({
     latitude: city.lat,
     longitude: city.lon,
     timezone: 'Asia/Tokyo',
-    models: model,
+    models: models.join(','),
     wind_speed_unit: 'ms',
     past_days: 1,
     forecast_days: 8,
-    hourly: Object.values(fields)
-      .filter((k) => k !== fields.prob || models.indexOf(model) >= 2)
-      .join(','),
+    hourly: Object.values(fields).join(','),
     daily: 'sunrise,sunset',
   })
   return 'https://api.open-meteo.com/v1/forecast?' + params
@@ -40,7 +38,7 @@ export function normalize(data, model) {
   const h = data.hourly,
     d = data.daily
   if (!Array.isArray(h?.time) || !h.time.length) throw Error(data.reason || '時間別データなし')
-  const col = (obj, k) => obj?.[k] ?? obj?.[k + '_' + model] ?? []
+  const col = (obj, k) => obj?.[k + '_' + model] ?? (obj === d ? obj?.[k] : null) ?? []
   const hours = {}
   let usable = false
   h.time.forEach((t, i) => {
@@ -62,6 +60,41 @@ export function normalize(data, model) {
   })
   return { hours, solar }
 }
+// The multi-model API shares the time axis, but each weather column
+// belongs to just one model. Do not duplicate another model into a gap.
+export function parseForecast(data, now) {
+  const day = now.slice(0, 10),
+    payload = {},
+    states = []
+  for (const [i, model] of models.entries()) {
+    try {
+      const n = normalize(data, model)
+      if (!Object.keys(n.hours).some((t) => t.startsWith(day) && Object.keys(n.hours[t]).length))
+        throw Error('本日の予報なし')
+      payload[model] = n
+      const r = n.hours[now] || {}
+      const missing = Object.entries({
+        temp: '気温',
+        pressure: '気圧',
+        rh: '湿度',
+        rain: '降水',
+        speed: '風',
+        code: '天気',
+        uv: 'UV',
+        dew: '露点',
+        sun: '日照',
+        ...(i >= 2 ? { prob: '確率' } : {}),
+      })
+        .filter(([k]) => !valid(r[k]))
+        .map(([, v]) => v)
+      states.push(missing.length ? '欠測 ' + missing.join('・') : '取得済み')
+    } catch (e) {
+      states.push('欠測 ・ ' + e.message)
+    }
+  }
+  if (!Object.keys(payload).length) throw Error(data.reason || states[0])
+  return { forecast: combine(payload, day), states }
+}
 function median(a) {
   a.sort((x, y) => x - y)
   const n = a.length
@@ -70,7 +103,6 @@ function median(a) {
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
 const max = (a) => (a.length ? Math.max(...a) : null)
 const min = (a) => (a.length ? Math.min(...a) : null)
-export const risk = (x) => (!valid(x) ? null : x < 2 ? 0 : x < 4 ? 1 : x < 6 ? 2 : 3)
 export const discomfort = (t, h) =>
   [t, h].every(valid) ? 0.81 * t + 0.01 * h * (0.99 * t - 14.3) + 46.3 : null
 
@@ -98,15 +130,7 @@ export function combine(sources, day) {
   })
   if (!hours.slice(24, 48).some((r) => valid(r.pressure) || valid(r.temp) || valid(r.code)))
     throw Error('本日分の予報なし')
-  hours.forEach((r, i) => {
-    const span = hours
-      .slice(Math.max(i - 6, 0), i + 7)
-      .map((x) => x.pressure)
-      .filter(valid)
-    r.change = valid(r.pressure) && span.length > 1 ? max(span.map((x) => Math.abs(x - r.pressure))) : null
-    r.level = risk(r.change === null ? null : Math.round(r.change * 1000) / 1000)
-    r.incomplete = span.length !== 13
-  })
+  applyPressure(hours)
   const solar = {}
   for (const m of models)
     for (const [date, x] of Object.entries(sources[m]?.solar || {})) {

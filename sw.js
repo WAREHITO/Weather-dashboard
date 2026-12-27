@@ -1,8 +1,15 @@
-const version = 'sora-v1'
+const version = 'sora-v2'
 const assets = [
   './',
   'index.html',
   'style.css',
+  'pressure.css',
+  'radar.css',
+  'radar.js',
+  'radar-view.js',
+  'basemap.json',
+  'meteo.js',
+  'pressure.js',
   'icons.js',
   'app.js',
   'weather.js',

@@ -361,30 +361,6 @@ h1 {
 .key small {
   margin-left: auto;
 }
-.l0 {
-  background: #113634;
-  color: #45d5b1;
-}
-.l1 {
-  background: #40371d;
-  color: #f1ca57;
-}
-.l2 {
-  background: #492e20;
-  color: #ffa158;
-}
-.l3 {
-  background: #4c2333;
-  color: #ff8091;
-}
-.pill {
-  display: inline-block;
-  font-size: 12px;
-  border-radius: 4px;
-  padding: 3px 8px;
-  white-space: nowrap;
-  font-weight: 500;
-}
 .up {
   color: #24c5a2;
 }
@@ -654,6 +630,7 @@ dd {
   gap: 7px;
 }
 .source code {
+  white-space: pre-wrap;
   color: #ff9699;
   overflow-wrap: anywhere;
   width: 100%;
@@ -888,10 +865,6 @@ footer {
     padding: 4px 12px 10px;
     gap: 5px;
   }
-  .pill {
-    padding: 3px 6px;
-    font-size: 11px;
-  }
   .label {
     font-size: 11px;
     padding: 0 4px;
@@ -905,10 +878,6 @@ footer {
   .week > div {
     font-size: 12px;
     grid-template-columns: 1.1fr 0.7fr 1.5fr 0.9fr 0.8fr 1.3fr;
-  }
-  .week .pill {
-    font-size: 10px;
-    padding: 3px 4px;
   }
   #readout {
     font-size: 10px;

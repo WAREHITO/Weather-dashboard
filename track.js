@@ -1,3 +1,4 @@
+import { meteo } from './meteo.js'
 import { el, fmt, request, escapeText as esc } from './shared.js'
 import { valid, hour, addHours } from './weather.js'
 
@@ -176,7 +177,7 @@ export async function showTrack(city, cities, status, force = false, initialHour
     const cached = saved.get(cacheKey)
     const use = !force && cached?.start === start
     ;[data, coast] = await Promise.all([
-      use ? cached.data : request(url, (d) => frames(d, start)),
+      use ? cached.data : meteo(url, (d) => frames(d, start)),
       request(new URL('./coast.json', location.href).href, (d) => d),
     ])
     saved.set(cacheKey, { data, start })

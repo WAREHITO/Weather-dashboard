@@ -14,7 +14,6 @@ import {
   nearest,
   normalize,
   observation,
-  risk,
   warnings,
   wind,
 } from '../weather.js'
@@ -44,18 +43,19 @@ test('MSM を二重加重、降水確率は後ろ3モデル限定、UVは最大�
   assert.equal(blend([null, null, null, data[3]]).code, 10)
   assert.equal(blend([]).pressure, null)
 })
-test('予報リクエストは地点とモデルごと。欠測と0を区別', () => {
-  for (const m of models) {
-    const u = new URL(forecastUrl(city, m))
-    assert.equal(u.searchParams.get('models'), m)
-    assert.equal(u.searchParams.get('wind_speed_unit'), 'ms')
-    assert.equal(u.hostname, 'api.open-meteo.com')
-  }
-  const a = normalize({ hourly: { time: ['a'], temperature_2m: [null], wind_speed_10m: [0] } }, models[0])
+test('予報は5モデルを一括で要求し、欠測と0を区別', () => {
+  const u = new URL(forecastUrl(city))
+  assert.equal(u.searchParams.get('models'), models.join(','))
+  assert.equal(u.searchParams.get('wind_speed_unit'), 'ms')
+  assert.equal(u.hostname, 'api.open-meteo.com')
+  const a = normalize(
+    { hourly: { time: ['a'], temperature_2m_jma_msm: [null], wind_speed_10m_jma_msm: [0] } },
+    models[0],
+  )
   assert.deepEqual(a.hours.a, { speed: 0 })
   assert.throws(() => normalize({ hourly: { time: ['a'] } }, models[0]))
 })
-test('前後6時間、日境界、前日差、7日間、判定の境界値', () => {
+test('前後6時間、日境界、前日差、7日間', () => {
   const date = '2026-01-01',
     start = date + 'T00:00'
   const hours = {}
@@ -70,7 +70,6 @@ test('前後6時間、日境界、前日差、7日間、判定の境界値', () 
   assert.equal(a[0].rows[1].change, 12)
   assert.equal(a[0].diff, 2)
   assert.equal(a[6].rows[23].incomplete, false)
-  assert.deepEqual([null, 0, 1.99, 2, 4, 5.99, 6].map(risk), [null, 0, 0, 1, 2, 2, 3])
 })
 test('洗濯指数、欠測、コーデ、風向、不快指数', () => {
   const dry = Array(24).fill({ prob: 0, rain: 0, rh: 40, speed: 4, sun: 3600 })

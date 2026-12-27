@@ -1,15 +1,15 @@
-import { el, fmt, signed, tone, pill, escapeText as esc, request, dateLabel } from './shared.js'
+import { showRadar, stopRadar } from './radar-view.js'
+import { meteo } from './meteo.js'
+import { applyPressure } from './pressure.js'
+import { el, fmt, signed, tone, escapeText as esc, request, dateLabel } from './shared.js'
 import {
-  models,
   names,
-  levels,
   jst,
   hour,
   addHours,
   valid,
   forecastUrl,
-  normalize,
-  combine,
+  parseForecast,
   days,
   wind,
   nearest,
@@ -53,7 +53,7 @@ const fresh = new Set(),
 let cities,
   city,
   activeDay = 0,
-  tracking = false,
+  panel = 'pressure',
   token = 0
 let favs = store.get('favorites', ['13201', '13104'])
 const byId = (id) => cities.find((c) => c.id === id)
@@ -63,7 +63,11 @@ const head = (i, t) => '<h2>' + icon(i) + t + '</h2>'
 const jma = 'https://www.jma.go.jp/bosai/'
 const now = () => hour(Date.now())
 const cache = (id) => {
-  if (!forecasts.has(id)) forecasts.set(id, store.get('cache:' + id))
+  if (!forecasts.has(id)) {
+    const cached = store.get('cache:' + id)
+    if (cached?.hours) applyPressure(cached.hours)
+    forecasts.set(id, cached)
+  }
   return forecasts.get(id)
 }
 function save(id, data) {
@@ -80,8 +84,13 @@ function save(id, data) {
 }
 function status(id, key, state, error = '') {
   if (!sources.has(id)) sources.set(id, new Map())
+  const previous = sources.get(id).get(key)
+  if (previous?.state === state && previous.error === error) return
   sources.get(id).set(key, { state, error })
-  if (id === city.id || favs.includes(id)) diagnostics()
+  if (id === city.id || favs.includes(id)) {
+    diagnostics()
+    if (Boolean(previous?.error) !== Boolean(error)) watch()
+  }
 }
 function diagnostics() {
   let html = '',
@@ -96,7 +105,7 @@ function diagnostics() {
         all++
         if (id === city.id) n++
       }
-      html += `<div class="source"><span>${name}</span><span class="${error ? 'down' : state === '取得済み' ? 'up' : ''}">${state}</span>${error ? '<code>' + esc(error) + '</code>' : ''}</div>`
+      html += `<div class="source"><span>${name}</span><span class="${error ? 'down' : state === '取得済み' ? 'up' : ''}">${esc(state)}</span>${error ? '<code>' + esc(error) + '</code>' : ''}</div>`
     }
   }
   el('notice').innerHTML = all
@@ -136,7 +145,8 @@ function render() {
   const wx = weather(r.code, t < list[0].rise || t >= list[0].set, 42)
   el('place').textContent = city.name
   el('region').textContent = city.pref
-  el('date').textContent = tracking ? '24時間先まで' : dateLabel(d.date)
+  el('date').textContent =
+    panel === 'track' ? '雨量・降雪量' : panel === 'radar' ? '気象庁' : dateLabel(d.date)
   document.title = city.name + 'の天気 | そらチャート'
   const stale = f && (!fresh.has(city.id) || Date.now() - f.at > 3600000)
   const stamp = f ? jst(f.at).slice(5).replace('T', ' ') : ''
@@ -174,7 +184,7 @@ function render() {
       ['露点', fmt(r.dew, 1) + ' °C'],
       ['日の出 / 日の入り', (list[0].rise?.slice(11) || '—') + ' / ' + (list[0].set?.slice(11) || '—')],
     ])
-  if (!tracking) chart(d, t)
+  if (panel === 'pressure') chart(d, t)
   week(list)
   const l = laundry(list[0].rows),
     di = discomfort(r.temp, r.rh)
@@ -186,89 +196,29 @@ function render() {
   watch()
   diagnostics()
 }
-async function loadForecast(c, force = false) {
+function loadForecast(c, force = false) {
   const id = c.id
   if (jobs.has(id)) return jobs.get(id)
   const m = cache(id)
-  sources.get(id)?.delete('合成')
-  if (
-    !force &&
-    m &&
-    hour(m.at) === now() &&
-    Date.now() - m.at < 15 * 60000 &&
-    fresh.has(id) &&
-    sources.get(id)?.has('MSM')
-  )
-    return
+  if (!force && m && hour(m.at) === now() && Date.now() - m.at < 15 * 60000 && fresh.has(id)) return
   fresh.delete(id)
-  const payload = {}
-  let partialTimer
-  function publishPartial() {
-    if (m || !jobs.has(id)) return
-    try {
-      forecasts.set(id, combine(payload, now().slice(0, 10)))
-      fresh.add(id)
-      if (city.id === id) render()
-      else watch()
-    } catch (e) {
-      status(id, '合成', '失敗', e.message)
-    }
-  }
-  const job = Promise.all(
-    models.map(async (model, i) => {
-      const label = names[i],
-        url = forecastUrl(c, model)
-      status(id, label, '取得中')
-      try {
-        payload[model] = await request(url, (data) => {
-          const n = normalize(data, model)
-          if (
-            !Object.keys(n.hours).some(
-              (t) => t.startsWith(now().slice(0, 10)) && Object.keys(n.hours[t]).length,
-            )
-          )
-            throw Error('本日の予報なし')
-          return n
-        })
-        if (!m) {
-          clearTimeout(partialTimer)
-          partialTimer = setTimeout(publishPartial, 250)
-        }
-        const r = payload[model].hours[now()] || {}
-        const missing = Object.entries({
-          temp: '気温',
-          pressure: '気圧',
-          rh: '湿度',
-          rain: '降水',
-          speed: '風',
-          uv: 'UV',
-          dew: '露点',
-          sun: '日照',
-          ...(i >= 2 ? { prob: '確率' } : {}),
-        })
-          .filter(([k]) => !valid(r[k]))
-          .map(([, v]) => v)
-        status(id, label, missing.length ? '欠測 ' + missing.join('・') : '取得済み')
-      } catch (e) {
-        status(id, label, '失敗', e.message)
-      }
-    }),
-  )
-    .then(() => {
-      clearTimeout(partialTimer)
-      sources.get(id)?.delete('合成')
-      if (Object.keys(payload).length) {
-        try {
-          save(id, combine(payload, now().slice(0, 10)))
-        } catch (e) {
-          status(id, '合成', '失敗', e.message)
-        }
-      }
+  for (const label of names) sources.get(id)?.delete(label)
+  const group = 'Open-Meteo ・ 5モデル'
+  status(id, group, '取得中')
+  const job = meteo(forecastUrl(c), (data) => parseForecast(data, now()))
+    .then(({ forecast, states }) => {
+      save(id, forecast)
+      sources.get(id).delete(group)
+      for (const [i, state] of states.entries()) sources.get(id).set(names[i], { state })
     })
+    .catch((error) => status(id, group, '失敗', error.message))
     .finally(() => {
       jobs.delete(id)
       if (city.id === id) render()
-      else watch()
+      else {
+        watch()
+        diagnostics()
+      }
     })
   jobs.set(id, job)
   return job
@@ -386,21 +336,29 @@ function select(c, force = false) {
   alerts(c, token)
   stations(c, token)
   render()
-  if (tracking) runTrack(force)
+  showLayer(force)
 }
-function runTrack(force) {
+function showLayer(force = false) {
   const id = city.id
-  showTrack(city, cities, (s, e) => status(id, '雨雪経路・MSM', s, e), force)
+  if (panel === 'track') showTrack(city, cities, (s, e) => status(id, '雨雪経路・MSM', s, e), force)
+  if (panel === 'radar') showRadar(city, cities, (s, e) => status(id, '気象庁 雨雲レーダー', s, e))
 }
-function tab(on) {
-  tracking = on
-  for (const id of ['dateTabs', 'forecast']) el(id).hidden = on
-  el('track').hidden = !on
-  el('pressureTab').classList.toggle('on', !on)
-  el('trackTab').classList.toggle('on', on)
+function tab(next) {
+  if (next === panel) return
+  stopTrack()
+  stopRadar()
+  panel = next
+  for (const id of ['dateTabs', 'forecast']) el(id).hidden = panel !== 'pressure'
+  for (const id of ['track', 'radar']) el(id).hidden = panel !== id
+  for (const id of ['pressure', 'track', 'radar']) {
+    const active = id === panel
+    el(id + 'Tab').classList.toggle('on', active)
+    el(id + 'Tab').setAttribute('aria-pressed', active)
+    const anchor = id === 'pressure' ? 'main' : id
+    document.querySelector('#rail a[href="#' + anchor + '"]').classList.toggle('on', active)
+  }
   render()
-  if (on) runTrack(false)
-  else stopTrack()
+  showLayer()
 }
 const fold = (s) =>
   s
@@ -430,7 +388,6 @@ function choose(id) {
 }
 function setup() {
   document.querySelectorAll('[data-icon]').forEach((n) => (n.innerHTML = icon(n.dataset.icon)))
-  el('key').innerHTML = levels.map((_, i) => pill(i)).join('') + '<small>海面更正気圧 ・ 1時間足</small>'
   el('query').oninput = el('query').onfocus = search
   el('query').onkeydown = (e) => {
     if (e.isComposing) return
@@ -475,16 +432,18 @@ function setup() {
       { timeout: 12000, maximumAge: 60000 },
     )
   }
-  el('pressureTab').onclick = () => tab(false)
-  el('trackTab').onclick = () => tab(true)
+  for (const id of ['pressure', 'track', 'radar']) {
+    const b = el(id + 'Tab')
+    b.onclick = () => tab(id)
+    b.setAttribute('aria-pressed', id === panel)
+  }
   el('rail').onclick = (e) => {
-    const a = e.target.closest('a')
-    if (a?.hash === '#track' || a?.hash === '#main' || a?.hash === '#hourly') {
-      tab(a.hash === '#track')
-      if (a.hash === '#track') {
-        e.preventDefault()
-        window.scrollTo(0, 0)
-      }
+    const hash = e.target.closest('a')?.hash
+    if (hash === '#main' || hash === '#hourly') tab('pressure')
+    else if (hash === '#track' || hash === '#radar') {
+      e.preventDefault()
+      tab(hash.slice(1))
+      window.scrollTo(0, 0)
     }
   }
   el('expand').onclick = () => {

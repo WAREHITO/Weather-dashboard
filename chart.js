@@ -1,6 +1,23 @@
-import { el, fmt, signed, tone, pill, dateLabel } from './shared.js'
-import { valid, levels, wind } from './weather.js'
+import { el, fmt, signed, tone, dateLabel } from './shared.js'
+import { valid, wind } from './weather.js'
 import { weather, icon } from './icons.js'
+import { statuses, charm, pressureSummary } from './pressure.js'
+
+function pressureCell(row) {
+  const { level, incomplete, time } = row
+  const status = statuses[level]
+  if (!status) return '—'
+  const label = time.slice(11) + ' ' + status.name + ' ' + status.advice + (incomplete ? '（一部欠測）' : '')
+  return `<button class="hourCharm pressure-${level}" aria-label="${label}" title="${status.advice}">
+    ${charm(level)}<b>${status.name}</b>${incomplete ? '<sup>*</sup>' : ''}</button>`
+}
+
+function pressureGuide() {
+  return `<details class="pressureGuide"><summary>気圧と体調の目安</summary>
+   <p>選んだ時刻と前後6時間の気圧を比べ、最も大きな変化で判定します。体調への影響には個人差があります。</p>
+   ${statuses.map((status, i) => `<div>${pressureSummary(i)}<small>${status.threshold}</small></div>`).join('')}
+   </details>`
+}
 
 const x = (i) => ((i + 0.5) * 100) / 24
 const line = (a, b, c, d, color, dash = '') =>
@@ -92,18 +109,18 @@ export function chart(day, now) {
   <div id="cross"></div><div id="hline"></div><div id="tip" hidden></div>
   ${pressures.length ? '' : '<span class="empty">気圧データなし</span>'}
   </div><div class="axis">${tags}</div></div>
-  <div class="row bands"><div class="label">変化幅</div>${col((r) => (valid(r.level) ? `<div class="l${r.level}" aria-label="${levels[r.level]}">${['✓', '!', '!!', '⚠'][r.level]} ${fmt(r.change, 1)}${r.incomplete ? '*' : ''}</div>` : '—'))}</div>
+  <div class="row bands"><div class="label">体調目安</div>${col(pressureCell)}</div>
   <div class="row times" id="hourly"><div class="label">時刻 <small>JST</small></div>${col((r, i) => i + '時')}</div>
   ${dataRows.map(([name, unit, fn]) => `<div class="row"><div class="label">${name}<small>${unit}</small></div>${col(fn)}</div>`).join('')}`
+  el('readout').innerHTML = pressureGuide() + '<span>* 一部の時間・モデルが欠測　— データなし</span>'
   function inspect(i, tooltip) {
     const r = rows[i],
       change = r.pressure - rows[i - 1]?.pressure
     const diff = [r.pressure, rows[i - 1]?.pressure].every(valid) ? change : null
     el('quote').innerHTML =
-      `<strong>${fmt(r.pressure, 1)}</strong> hPa <span class="${tone(diff)}">前時比 ${signed(diff)}</span> ${pill(r.level, r.incomplete)}<span class="space"></span><small>${i === here ? '現在 ・ ' : ''}${r.time.slice(11)}</small>`
+      `<strong>${fmt(r.pressure, 1)}</strong> hPa <span class="${tone(diff)}">前時比 ${signed(diff)}</span><span class="space"></span><small>${i === here ? '現在 ・ ' : ''}${r.time.slice(11)}</small>`
     const wx = weather(r.code, r.night)
-    el('readout').innerHTML =
-      `<span>前後6時間の最大変化幅（hPa）</span><span>* 一部の時間・モデルが欠測　— データなし</span>`
+    el('key').innerHTML = pressureSummary(r.level, r.incomplete) + '<small>海面更正気圧 ・ 1時間足</small>'
     el('cross').style.left = x(i) + '%'
     el('hline').hidden = !valid(r.pressure)
     if (valid(r.pressure)) el('hline').style.top = y(r.pressure) + 'px'
@@ -123,10 +140,17 @@ export function chart(day, now) {
     }
   }
   inspect(init, false)
+  for (const button of grid.querySelectorAll('.hourCharm')) {
+    button.onfocus = () => inspect(+button.closest('[data-i]').dataset.i, false)
+  }
   grid.onpointermove = (e) => {
     if (e.pointerType !== 'touch') select(e, true)
   }
-  grid.onclick = (e) => select(e, true)
+  grid.onclick = (e) => {
+    const cell = e.target.closest('[data-i]')
+    if (cell) inspect(+cell.dataset.i, false)
+    else select(e, true)
+  }
   grid.onpointerleave = (e) => {
     if (e.pointerType !== 'touch') inspect(init, false)
   }
@@ -146,7 +170,7 @@ export function chart(day, now) {
 }
 export function week(days) {
   el('weekly').innerHTML = `<h2>${icon('calendar')}週間予報<small>最高気温の前日差</small></h2>
- <div class="week"><div><small>日付</small><small>天気</small><small>最高 / 最低</small><small>前日差</small><small>降水</small><small>気圧</small></div>
+ <div class="week"><div><small>日付</small><small>天気</small><small>最高 / 最低</small><small>前日差</small><small>降水</small><small class="pressureHeader">気圧と体調の目安</small></div>
  ${days
    .map(
      (
@@ -154,7 +178,7 @@ export function week(days) {
        i,
      ) => `<div><span>${i === 0 ? '今日' : i === 1 ? '明日' : dateLabel(d.date)}</span><span>${weather(d.code).pic}</span>
  <span><b class="hot">${fmt(d.high)}°</b> / <b class="cold">${fmt(d.low)}°</b></span>
- <span class="${tone(d.diff)}">${signed(d.diff)}</span><span class="cold">${fmt(d.prob)}%</span><span>${pill(d.level, d.incomplete)}</span></div>`,
+ <span class="${tone(d.diff)}">${signed(d.diff)}</span><span class="cold">${fmt(d.prob)}%</span>${pressureSummary(d.level, d.incomplete)}</div>`,
    )
    .join('')}</div>`
 }

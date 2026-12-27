@@ -1,0 +1,276 @@
+#radar {
+  padding: 10px 16px 6px;
+}
+.radarMap {
+  isolation: isolate;
+  position: relative;
+  border: 1px solid #334259;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #102137;
+}
+#rainMap {
+  display: block;
+  width: 100%;
+  height: clamp(340px, 51vh, 620px);
+  touch-action: none;
+  cursor: grab;
+}
+#rainMap:active {
+  cursor: grabbing;
+}
+.radarClock,
+.radarTools,
+#rNotice,
+#rErrors {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #101826ed;
+  box-shadow: 0 3px 10px #05132844;
+  border: 1px solid #44526a;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.radarClock {
+  top: 12px;
+  left: 12px;
+  font-weight: 600;
+  font-size: 16px;
+  pointer-events: none;
+}
+.radarClock b {
+  font-size: 12px;
+  color: #59e2ba;
+  background: #133831;
+  padding: 3px 7px;
+  border-radius: 4px;
+}
+.radarClock .future {
+  color: #9ebeff;
+  background: #203664;
+}
+.radarClock small {
+  font-weight: 400;
+}
+.radarClock:has(time:empty),
+.radarClock small:empty,
+#rNotice:empty {
+  display: none;
+}
+.radarTools {
+  right: 12px;
+  top: 12px;
+  flex-direction: column;
+  padding: 0;
+  gap: 0;
+}
+.radarTools button {
+  font-size: 23px;
+  width: 39px;
+  height: 40px;
+}
+.radarTools button + button {
+  border-top: 1px solid #35445b;
+  border-radius: 0;
+}
+#rNotice {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#rErrors {
+  bottom: 10px;
+  right: 10px;
+  max-width: calc(100% - 20px);
+  padding: 3px 6px 3px 12px;
+  font-size: 13px;
+}
+#rErrors a {
+  color: #ffaaa2;
+}
+#rRetry {
+  background: #3a4256;
+}
+.radarLegend {
+  display: grid;
+  grid-template-columns: auto repeat(8, 1fr);
+  align-items: center;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--grid);
+  text-align: center;
+  font-size: 12px;
+  color: #d5dcec;
+}
+.radarLegend b {
+  margin-right: 18px;
+  text-align: left;
+  font-weight: 500;
+}
+.radarLegend small,
+.radarLegend i {
+  display: block;
+}
+.radarLegend i {
+  height: 8px;
+  margin: 0 1px 6px;
+}
+.radarControls {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 15px 0;
+}
+.radarButtons {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.radarControls button {
+  background: #242c3e;
+  min-width: 36px;
+}
+.radarControls button:enabled:hover {
+  background: #354563;
+}
+#rPlay {
+  background: #2962ff;
+  min-width: 80px;
+}
+#rNow {
+  color: #9ebeff;
+}
+.radarRange {
+  flex: 1;
+  padding: 0 2px;
+}
+.radarRange input {
+  appearance: none;
+  height: 6px;
+  width: 100%;
+  border-radius: 8px;
+  background: linear-gradient(to right, #369f99 var(--analysis, 100%), #467cff var(--analysis, 100%));
+  margin: 12px 0;
+  cursor: pointer;
+}
+.radarRange input::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 3px solid #4587ff;
+  background: white;
+  box-shadow: 0 1px 4px #0008;
+}
+.radarRange input::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 3px solid #4587ff;
+  background: white;
+}
+.radarRange div {
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+  font-size: 11px;
+  color: var(--muted);
+}
+#rMiddle {
+  position: absolute;
+  transform: translateX(-50%);
+  color: #c9d9f3;
+  white-space: nowrap;
+}
+#radar p {
+  padding: 4px 0 12px;
+}
+nav a:first-child:not(.on) {
+  background: transparent;
+  color: #c9d1e1;
+}
+nav a.on {
+  background: #203157;
+  color: #78a8ff;
+}
+@media (max-width: 700px) {
+  .tabs i {
+    display: none;
+  }
+  .toolbar {
+    gap: 0;
+  }
+  #radar {
+    padding: 6px 8px;
+  }
+  .radarLegend {
+    font-size: 10px;
+    grid-template-columns: repeat(8, 1fr);
+    padding: 10px 0;
+  }
+  .radarLegend b {
+    grid-column: 1/-1;
+    margin: 0 0 6px;
+    font-size: 12px;
+  }
+  .radarLegend small {
+    display: inline;
+  }
+  .radarClock {
+    font-size: 14px;
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 4px 7px;
+    padding: 6px 8px;
+    top: 8px;
+    left: 8px;
+  }
+  .radarClock small {
+    grid-column: 1/-1;
+    font-size: 11px;
+  }
+  .radarTools {
+    right: 8px;
+    top: 8px;
+  }
+  #rainMap {
+    height: clamp(310px, 45svh, 480px);
+  }
+  .radarControls {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+  }
+  .radarRange {
+    order: -1;
+    flex: 0 0 100%;
+  }
+  .radarRange input {
+    margin: 15px 0;
+  }
+}
+@media (max-width: 465px) {
+  .toolbar button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  #dateTabs {
+    padding-right: 1px;
+  }
+  #expand {
+    width: 30px;
+  }
+}
+@media (max-width: 355px) {
+  #expand {
+    display: none;
+  }
+  .toolbar button {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+}

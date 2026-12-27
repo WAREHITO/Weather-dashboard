@@ -16,9 +16,6 @@
   font-size: 13px;
   line-height: 1.65;
 }
-#pollen p a {
-  white-space: nowrap;
-}
 .pollenHeading,
 .pollenStepper,
 #pollenValue,
@@ -192,9 +189,6 @@
 #pollenGuide h3 {
   padding-top: 4px;
 }
-#pastPollen #pollenGuide p {
-  margin-inline: var(--edge);
-}
 .pollenRanks div {
   border-radius: 8px;
 }
@@ -221,24 +215,6 @@
   #pastPollen {
     padding-top: 12px;
   }
-}
-.pollenOut {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 0 var(--edge) 4px;
-  overflow-wrap: anywhere;
-}
-.pollenOut a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 14px;
-}
-.pollenOut small {
-  font-size: 12px;
 }
 #pollenCalc {
   padding: 0 var(--edge) 10px;
@@ -268,15 +244,11 @@
   vertical-align: middle;
 }
 #wxPanel {
-  padding: 14px var(--edge) 0;
+  padding: 14px var(--edge) 8px;
 }
 #wxPanel .pollenHeading {
   flex-wrap: wrap;
   gap: 4px;
-}
-#wxPanel p {
-  padding: 8px 0 0;
-  color: #b2bfd4;
 }
 .wxControls {
   display: flex;
@@ -312,19 +284,6 @@
 #wxResult b {
   color: #86c9ff;
   font-size: 19px;
-}
-#wxError {
-  color: #ffc284;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-#wxError summary {
-  cursor: pointer;
-  padding: 6px 0;
-}
-#wxGraph[hidden],
-#wxError[hidden] {
-  display: none;
 }
 #wxPlot {
   height: 84px;

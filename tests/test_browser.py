@@ -54,6 +54,8 @@ def jma_data(path):
 
 async def check(page):
     errors = []
+    logs = []
+    page.on("console", lambda msg: logs.append(msg.text) if "[そらチャート]" in msg.text else None)
     calls = []
     retries = 0
     active = 0
@@ -107,8 +109,8 @@ async def check(page):
 
     async def ready():
         await expect(page.locator("#refresh")).to_be_enabled()
-        await expect(page.locator("#sources")).not_to_contain_text("取得中")
-        await expect(page.locator("#detail")).to_contain_text("5/5 モデル")
+        await page.wait_for_function("soraStatus().every(r => !r.state.startsWith('取得中'))")
+        await expect(page.locator("#sources, footer, a[href^=http]")).to_have_count(0)
         await expect(page.locator("#detail")).to_contain_text("21.5°")
         assert not errors, errors
 
@@ -129,14 +131,14 @@ async def check(page):
     retries = 1
     await page.locator("#refresh").click()
     await page.locator("#trackTab").click()
-    await expect(page.locator("#sources")).to_contain_text("取得中")
+    await page.wait_for_function("soraStatus().some(r => r.state.startsWith('取得中'))")
     await expect(page.locator("#notice")).to_be_empty()
     await expect(page.locator("#amount")).to_contain_text("24.0 mm", timeout=10000)
     await ready()
     assert sequence() == [(HACHIOJI, False), (HACHIOJI, False), (HACHIOJI, True)], calls
     assert calls[1][2] - calls[0][2] >= 2
     await expect(page.locator("#notice")).to_be_empty()
-    await expect(page.locator("#sources")).not_to_contain_text("失敗")
+    assert await page.evaluate("soraStatus().every(r => !r.error)")
 
     # Selecting another city from the search field starts both forecasts.
     calls.clear()
@@ -175,18 +177,22 @@ async def check(page):
             assert sequence() == [(SHINJUKU, False)] * (attempt + 1), calls
             if attempt < 3:
                 await expect(page.locator("#notice")).to_be_empty()
-                await expect(page.locator("#sources")).to_contain_text(f"再試行 {attempt + 1}/3")
-                await expect(page.locator("#sources")).not_to_contain_text("失敗")
+                await page.wait_for_function(f"soraStatus().some(r => r.state.includes('再試行 {attempt + 1}/3'))")
+                assert await page.evaluate("soraStatus().every(r => !r.error)")
         await ready()
 
     # Exhaust retries. Keep the earlier forecast visible, then recover on the third retry.
     await exhaust_backoff(4)
-    await expect(page.locator("#sources")).to_contain_text("HTTP 429")
-    await expect(page.locator("#sources")).to_contain_text("Too many concurrent requests")
+    await expect(page.locator("#notice")).to_contain_text("同時アクセスが集中")
+    await expect(page.locator(".watchError")).to_contain_text("同時アクセスが集中")
+    assert any("HTTP 429" in msg and "Too many concurrent requests" in msg and "https://" in msg for msg in logs)
+    for raw in ["HTTP 429", "https://", "Too many concurrent requests"]:
+        await expect(page.locator("body")).not_to_contain_text(raw)
     await expect(page.locator("#detail")).to_contain_text("保存値")
     await exhaust_backoff(3)
+    await expect(page.locator(".watchError")).to_have_count(0)
     await expect(page.locator("#notice")).to_be_empty()
-    await expect(page.locator("#sources")).not_to_contain_text("HTTP 429")
+    assert await page.evaluate("soraStatus().every(r => !r.error)")
     await expect(page.locator("#detail")).not_to_contain_text("保存値")
     # A phone can switch views and inspect the archive without polling a new forecast.
     before = len(calls)
@@ -194,23 +200,22 @@ async def check(page):
         await page.set_viewport_size({"width": width, "height": 844})
         await page.locator('#dock [data-page="pollen"]').click()
         await expect(page.locator("#pollen")).to_be_visible()
-        await expect(page.locator("#localPollen")).to_have_attribute(
-            "href", "https://weathernews.jp/pollen/tokyo/13104/"
-        )
+        await expect(page.locator("a[href^=http], #wxError, #sources")).to_have_count(0)
+        await expect(page.locator("#credits")).to_be_hidden()
         await expect(page.locator(".pollenRanks .kitten")).to_have_count(5)
         await expect(page.locator("#wxResult")).to_contain_text("配信データはありません")
-        await expect(page.locator("#wxError")).to_contain_text("HTTP 404")
+        assert any("HTTP 404" in msg and "wxtech.weathernews.com" in msg for msg in logs)
+        await expect(page.locator("#pollen")).not_to_contain_text("HTTP 404")
         if width == 320:
             await page.locator("#wxDay").fill("2026-03-02")
             await asyncio.wait_for(delayed.wait(), 5)
-        await page.locator("#wxSpring").click()
+        await page.locator("#wxDay").fill("2026-03-01")
         await expect(page.locator("#wxResult")).to_contain_text("12 個/cm²")
         if width == 320:
             release.set()
             await page.wait_for_timeout(300)
             await expect(page.locator("#wxResult")).to_contain_text("12 個/cm²")
         await expect(page.locator("#wxPlot .gap")).to_have_count(23)
-        await expect(page.locator("#wxError")).to_be_hidden()
         await page.locator("#wxToday").click()
         await expect(page.locator("#wxGraph")).to_be_hidden()
         await expect(page.locator("#catOptions")).to_have_count(0)
@@ -233,7 +238,7 @@ async def check(page):
         await page.locator("#nowButton").click()
         await expect(page.locator("#today")).to_have_class("on")
     assert len(calls) == before and not errors, errors
-    print("PASS: phone tabs, dated pollen reports, source links, missing samples and return to current time")
+    print("PASS: phone tabs, dated pollen reports, console diagnostics, missing samples and return to current time")
     print("PASS: one five-model request per city, serialized watchlist, refresh, search, grid and timer")
     print("PASS: HTTP 429 backoff, recovery, terminal failure and retained forecast")
 

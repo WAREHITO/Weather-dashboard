@@ -1,8 +1,18 @@
-import { initPollen } from './pollen.js?v=3.2.1'
-import { showRadar, stopRadar } from './radar-view.js?v=3.2.1'
-import { meteo } from './meteo.js?v=3.2.1'
-import { applyPressure } from './pressure.js?v=3.2.1'
-import { el, fmt, signed, tone, escapeText as esc, request, dateLabel } from './shared.js?v=3.2.1'
+import { initPollen } from './pollen.js?v=3.3'
+import { showRadar, stopRadar } from './radar-view.js?v=3.3'
+import { meteo } from './meteo.js?v=3.3'
+import { applyPressure } from './pressure.js?v=3.3'
+import {
+  el,
+  fmt,
+  signed,
+  tone,
+  escapeText as esc,
+  request,
+  dateLabel,
+  failureReason,
+  logFailure,
+} from './shared.js?v=3.3'
 import {
   names,
   jst,
@@ -19,10 +29,10 @@ import {
   laundry,
   clothes,
   discomfort,
-} from './weather.js?v=3.2.1'
-import { chart, week } from './chart.js?v=3.2.1'
-import { icon, weather } from './icons.js?v=3.2.1'
-import { showTrack, stopTrack } from './track.js?v=3.2.1'
+} from './weather.js?v=3.3'
+import { chart, week } from './chart.js?v=3.3'
+import { icon, weather } from './icons.js?v=3.3'
+import { showTrack, stopTrack } from './track.js?v=3.3'
 
 const store = {
   get(k, def = null) {
@@ -89,34 +99,41 @@ function status(id, key, state, error = '') {
   const previous = sources.get(id).get(key)
   if (previous?.state === state && previous.error === error) return
   sources.get(id).set(key, { state, error })
+  if (error) logFailure(byId(id).name + ' ' + key, error)
   if (id === city.id || favs.includes(id)) {
     diagnostics()
-    if (Boolean(previous?.error) !== Boolean(error)) watch()
+    if ((previous?.error || '') !== error) watch()
   }
 }
+// Read-only snapshot for DevTools, including retries and partial model coverage.
+window.soraStatus = () =>
+  Array.from(sources, ([id, items]) =>
+    Array.from(items, ([name, record]) => ({ city: byId(id).name, name, ...record })),
+  ).flat()
+
+const forecastGroup = 'Open-Meteo ・ 5モデル'
+// Map errors are shown on the affected layer only.
+const weatherLabels = new Map([
+  [forecastGroup, '予報'],
+  ['気象庁 警報', '警報・注意報'],
+  ['気象庁 観測所', 'アメダス'],
+  ['気象庁 観測値', 'アメダス'],
+  ['気象庁 最新時刻', 'アメダス'],
+])
 function diagnostics() {
-  let html = '',
-    n = 0,
-    all = 0
-  for (const id of new Set([city.id, ...favs])) {
-    const items = sources.get(id)
-    if (!items) continue
-    html += '<h3>' + byId(id).name + '</h3>'
-    for (const [name, { state, error }] of items) {
-      if (error) {
-        all++
-        if (id === city.id) n++
-      }
-      html += `<div class="source"><span>${name}</span><span class="${error ? 'down' : state === '取得済み' ? 'up' : ''}">${esc(state)}</span>${error ? '<code>' + esc(error) + '</code>' : ''}</div>`
-    }
+  const failures = new Map()
+  for (const [key, { error }] of sources.get(city.id) || []) {
+    if (!error) continue
+    const label = weatherLabels.get(key)
+    if (!label) continue
+    const reason = failureReason(error)
+    if (!failures.has(reason)) failures.set(reason, new Set())
+    failures.get(reason).add(label)
   }
-  el('notice').innerHTML = all
-    ? `<a href="#sources">${icon('alert', 15)} ${n ? '選択地点で ' + n + ' 件の取得失敗' : 'お気に入り地点で取得失敗'}　詳細を見る ↓</a>`
-    : ''
-  el('sources').innerHTML =
-    head('info', 'データ取得状況') +
-    html +
-    '<p>— は未取得または欠測。HTTP 番号がない場合はブラウザが応答を読み取れませんでした。</p>'
+  el('notice').textContent = Array.from(
+    failures,
+    ([reason, labels]) => [...labels].join('・') + '　' + reason,
+  ).join('\n')
 }
 function watch() {
   const a = favs.map(byId).filter(Boolean)
@@ -130,8 +147,9 @@ function watch() {
           p = rows?.find((x) => x.time === addHours(t, -1))?.pressure
         const diff = valid(p) && valid(r?.pressure) ? r.pressure - p : null
         const stale = cache(c.id) && (!fresh.has(c.id) || Date.now() - cache(c.id).at > 3600000)
-        const failed = [...(sources.get(c.id)?.values() || [])].some((x) => x.error)
-        return `<button class="watchrow ${city.id === c.id ? 'active' : ''}" data-city="${c.id}"><span>${failed ? '⚠ ' : ''}${c.name}${stale ? ' (保存)' : ''}</span><span>${fmt(r?.temp, 1)}</span><span>${fmt(r?.pressure, 1)}</span><span class="${tone(diff)}">${signed(diff)}</span></button>`
+        const error = sources.get(c.id)?.get(forecastGroup)?.error
+        const reason = error ? `<small class="watchError">${failureReason(error)}</small>` : ''
+        return `<button class="watchrow ${city.id === c.id ? 'active' : ''}" data-city="${c.id}"><span>${c.name}${stale ? ' (保存)' : ''}</span><span>${fmt(r?.temp, 1)}</span><span>${fmt(r?.pressure, 1)}</span><span class="${tone(diff)}">${signed(diff)}</span>${reason}</button>`
       })
       .join('') || '<p>地点名の星を押すと登録できます。</p>') +
     (a.length > 5 ? '<p>自動更新は先頭5地点と選択中の地点です。</p>' : '')
@@ -147,8 +165,7 @@ function render() {
   const wx = weather(r.code, t < list[0].rise || t >= list[0].set, 42)
   el('place').textContent = city.name
   el('region').textContent = city.pref
-  el('date').textContent =
-    panel === 'track' ? '雨量・降雪量' : panel === 'radar' ? '気象庁' : dateLabel(d.date)
+  el('date').textContent = panel === 'track' ? '雨量・降雪量' : panel === 'radar' ? '' : dateLabel(d.date)
   document.title = city.name + 'の天気 | そらチャート'
   const stale = f && (!fresh.has(city.id) || Date.now() - f.at > 3600000)
   const stamp = f ? jst(f.at).slice(5).replace('T', ' ') : ''
@@ -177,7 +194,7 @@ function render() {
     '</small>'
   el('detail').innerHTML =
     head('sun', city.name + ' ・ 現在の予報') +
-    `<div class="current">${wx.pic}<strong>${fmt(r.temp, 1)}°</strong><span>${wx.name}</span></div><p>${f ? stamp + ' 取得 ・ ' + f.models.length + '/5 モデル' + (stale ? '（保存値）' : '') : '予報なし'}</p>` +
+    `<div class="current">${wx.pic}<strong>${fmt(r.temp, 1)}°</strong><span>${wx.name}</span></div><p>${f ? stamp + ' 更新' + (stale ? '（保存値）' : '') : '予報なし'}</p>` +
     matrix([
       ['降水確率', fmt(r.prob) + ' %'],
       ['湿度', fmt(r.rh) + ' %'],
@@ -205,7 +222,7 @@ function loadForecast(c, force = false) {
   if (!force && m && hour(m.at) === now() && Date.now() - m.at < 15 * 60000 && fresh.has(id)) return
   fresh.delete(id)
   for (const label of names) sources.get(id)?.delete(label)
-  const group = 'Open-Meteo ・ 5モデル'
+  const group = forecastGroup
   status(id, group, '取得中')
   const job = meteo(
     forecastUrl(c),
@@ -215,7 +232,10 @@ function loadForecast(c, force = false) {
     .then(({ forecast, states }) => {
       save(id, forecast)
       sources.get(id).delete(group)
-      for (const [i, state] of states.entries()) sources.get(id).set(names[i], { state })
+      for (const [i, state] of states.entries()) {
+        sources.get(id).set(names[i], { state })
+        if (state.startsWith('欠測')) console.info('[そらチャート]', c.name, names[i], state, forecastUrl(c))
+      }
     })
     .catch((error) => status(id, group, '失敗', error.message))
     .finally(() => {
@@ -242,10 +262,9 @@ async function official(c, key, url, parse, version, plain = false) {
 }
 async function alerts(c, v) {
   const heading = head('alert', '警報・注意報')
-  const area = Object.values(c.areas).join('・')
-  const link = `<p>${area} ／ <a href="${jma}warning/#area_type=offices&area_code=${c.office}&lang=ja" target="_blank" rel="noopener">気象庁で確認 ↗</a></p>`
+  const area = '<p>' + esc(Object.values(c.areas).join('・')) + '</p>'
   el('alerts').innerHTML = ''
-  el('warning').innerHTML = heading + '<p>確認中…</p>' + link
+  el('warning').innerHTML = heading + '<p>確認中…</p>' + area
   try {
     const a = await official(
       c,
@@ -258,13 +277,14 @@ async function alerts(c, v) {
     const text = esc(a.join(' ／ '))
     el('alerts').innerHTML = text ? `<a href="#warning">${icon('alert', 16)} ${text}</a>` : ''
     el('warning').innerHTML =
-      heading + '<p>' + (text || '発表中の警報・注意報なし') + '<br>' + jst().slice(11) + ' 確認</p>' + link
-  } catch {
-    if (token === v) el('warning').innerHTML = heading + '<p>発表状況は取得できません</p>' + link
+      heading + '<p>' + (text || '発表中の警報・注意報なし') + '<br>' + jst().slice(11) + ' 確認</p>' + area
+  } catch (e) {
+    if (token === v) el('warning').innerHTML = heading + '<p>' + failureReason(e.message) + '</p>' + area
   }
 }
 async function stations(c, v) {
   const h = head('wind', 'アメダス実況')
+  sources.get(c.id)?.delete('気象庁 観測値')
   el('station').innerHTML = h + '<p>取得中…</p>'
   try {
     const [list, time] = await Promise.allSettled([
@@ -292,7 +312,8 @@ async function stations(c, v) {
       ),
     ])
     if (token !== v) return
-    if (list.status === 'rejected' || time.status === 'rejected') throw Error()
+    if (list.status === 'rejected') throw list.reason
+    if (time.status === 'rejected') throw time.reason
     const stamp = time.value.replace(/[-:T]/g, '') + '00'
     const a = await official(
       c,
@@ -326,8 +347,8 @@ async function stations(c, v) {
             ]),
         )
         .join('')
-  } catch {
-    if (token === v) el('station').innerHTML = h + '<p>実況を取得できません</p>'
+  } catch (e) {
+    if (token === v) el('station').innerHTML = h + '<p>' + failureReason(e.message) + '</p>'
   }
 }
 function select(c, force = false) {
@@ -415,6 +436,7 @@ function closeWatch() {
   updateDock()
 }
 function setup() {
+  document.querySelector('.brand').onclick = () => el('credits').showModal()
   el('dock').onclick = (e) => {
     const view = e.target.closest('button')?.dataset.page
     if (!view) return
@@ -492,7 +514,17 @@ function setup() {
         choose(c.id)
         message('最寄りの代表点 ・ ' + c.pref + c.name)
       },
-      (e) => message('現在地を取得できません ・ ' + e.message),
+      (e) => {
+        logFailure('現在地', e.message)
+        message(
+          [
+            '現在地を取得できません',
+            '位置情報の利用が許可されていません',
+            '現在地を特定できません',
+            '位置情報の取得がタイムアウトしました',
+          ][e.code] || '現在地を取得できません',
+        )
+      },
       { timeout: 12000, maximumAge: 60000 },
     )
   }
@@ -533,7 +565,8 @@ async function init() {
     cities = await request(new URL('./cities.json', location.href).href, (x) => x)
   } catch (e) {
     el('place').textContent = '地点一覧を取得できません'
-    el('notice').textContent = e.message
+    logFailure('地点一覧', e.message)
+    el('notice').textContent = failureReason(e.message)
     el('refresh').onclick = () => location.reload()
     return
   }
@@ -572,7 +605,7 @@ async function registerUpdates() {
     // Existing tabs must discover deployments even if the user never navigates.
     const check = () => {
       if (!document.hidden && navigator.onLine && !registration.installing)
-        registration.update().catch(() => message('アプリの更新確認に失敗しました。自動で再確認します。'))
+        registration.update().catch((e) => logFailure('更新確認', e.message))
     }
     setInterval(check, 5 * 60000)
     document.addEventListener('visibilitychange', check)
@@ -581,7 +614,7 @@ async function registerUpdates() {
       if (e.persisted) check()
     })
   } catch (e) {
-    message('オフライン保存失敗 ・ ' + e.message)
+    logFailure('オフライン保存', e.message)
   }
 }
 el('version').textContent = 'v' + new URL(import.meta.url).searchParams.get('v')

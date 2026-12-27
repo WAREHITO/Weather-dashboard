@@ -1,6 +1,6 @@
-import { meteo } from './meteo.js?v=3.2.1'
-import { el, fmt, request, escapeText as esc } from './shared.js?v=3.2.1'
-import { valid, hour, addHours, models, modelUrl, weightedMedian } from './weather.js?v=3.2.1'
+import { meteo } from './meteo.js?v=3.3'
+import { el, fmt, request, failureReason, escapeText as esc } from './shared.js?v=3.3'
+import { valid, hour, addHours, models, modelUrl, weightedMedian } from './weather.js?v=3.3'
 
 const side = 7,
   center = 24
@@ -196,7 +196,7 @@ export async function showTrack(city, cities, status, force = false, initialHour
     status(data.some((f) => f.values.some((v) => !valid(v.rain) || !valid(v.snow))) ? '一部欠測' : '取得済み')
   } catch (e) {
     if (ticket !== version) return
-    root.innerHTML = '<p>経路予測を取得できません。<a href="#sources">取得状況</a>をご確認ください。</p>'
+    root.textContent = '雨雪の24時間予測　' + failureReason(e.message)
     status('失敗', e.message)
     return
   }
@@ -206,8 +206,7 @@ export async function showTrack(city, cities, status, force = false, initialHour
   root.innerHTML = `<div class="pathbar"><button id="rain">雨雲</button><button id="snow">雪雲</button><button id="zoom">${step === 25 ? '詳細 5 kmへ' : '広域 25 kmへ'}</button><button id="home">中心へ</button><span class="space"></span><b id="future"></b></div>
  <div class="mapCols"><div><div id="mapBox"></div><div id="scale"></div><div class="pathbar"><button id="play">▶ 再生</button><input type="range" id="slider" aria-label="何時間先" min="0" max="24" value="0"><span>+24h</span></div></div>
  <div id="amount"></div></div>
- <p>北が上 ・ 1マス約${step} km ・ 黄色は選択地点。地図のマスをタップすると予報地点を変更できます。濃い色ほど多く、斜線は欠測です。</p>
- <p>Open-Meteo の5モデルのうち取得できた値を合成し、MSM は2倍の重みで計算します。矢印は1時間ごとの降水域の重心移動の推定で、過去の区間は薄く表示します。観測画像を確認するには「雨雲レーダー」を開いてください。範囲外・発生消滅・分裂時などは追跡できない場合があります。降雪量は積雪の深さと異なります。</p>`
+ <p>1マス約${step} km　黄色は選択地点、矢印は移動予測、斜線は欠測</p>`
   function paint() {
     el('slider').value = h
     el('rain').classList.toggle('on', k === 0)

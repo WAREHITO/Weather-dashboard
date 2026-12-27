@@ -100,13 +100,11 @@ i {
 }
 small,
 .caption,
-p,
-footer {
+p {
   color: var(--muted);
   font-size: 12px;
 }
-p,
-footer {
+p {
   padding: 9px 17px;
   line-height: 1.75;
 }
@@ -265,8 +263,7 @@ nav svg {
   width: 21px;
   height: 21px;
 }
-section,
-footer {
+section {
   background: var(--panel);
   margin-bottom: 4px;
   border-radius: 4px;
@@ -351,13 +348,14 @@ h1 {
   color: #b4bed0;
 }
 #alerts a,
-#notice a {
+#notice:not(:empty) {
   display: block;
   color: #ffc567;
   padding: 5px 18px;
   font-size: 13px;
 }
-#notice a {
+#notice:not(:empty) {
+  white-space: pre-line;
   color: #fa9397;
 }
 .key {
@@ -544,6 +542,12 @@ h1 {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.watchError {
+  grid-column: 1 / -1;
+  color: #fa9397;
+  text-align: left;
+  white-space: normal;
+}
 .watchrow.active {
   background: #1c2a46;
   box-shadow: inset 3px 0 var(--blue);
@@ -565,8 +569,7 @@ aside h2 {
 dl {
   padding: 5px 17px 14px;
 }
-dl div,
-.source {
+dl div {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -575,8 +578,7 @@ dl div,
   padding: 9px 0;
   font-size: 13px;
 }
-dt,
-.source {
+dt {
   color: var(--muted);
 }
 dd {
@@ -630,20 +632,29 @@ dd {
 #life dl div {
   padding-block: 15px;
 }
-.source {
-  margin: 0 17px;
-  flex-wrap: wrap;
-  gap: 7px;
+#credits {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--grid);
+  border-radius: 12px;
+  padding: 14px;
+  max-width: min(400px, 94vw);
 }
-.source code {
-  white-space: pre-wrap;
-  color: #ff9699;
-  overflow-wrap: anywhere;
+#credits::backdrop {
+  background: #0009;
+}
+#credits p {
+  padding: 6px 4px 14px;
+  font-size: 13px;
+}
+#credits button {
+  background: var(--hover);
+  min-height: 44px;
   width: 100%;
-  font-size: 12px;
 }
-footer {
-  padding: 18px;
+header button.brand {
+  padding: 0;
+  flex-shrink: 0;
 }
 .pathbar {
   gap: 5px;
@@ -997,14 +1008,7 @@ footer {
   main {
     display: contents;
   }
-  #sources {
-    order: 5;
-  }
-  footer {
-    order: 6;
-  }
-  section,
-  footer {
+  section {
     margin: 0;
   }
 }

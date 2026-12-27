@@ -1,10 +1,9 @@
-const release = '3.2.1'
+const release = '3.3'
 const version = 'sora-v' + release
 const scope = self.registration.scope
 const entry = new URL('./?v=' + release, scope).href
 const staticFiles = [
   'pollen-2026.json',
-  'pollen-links.json',
   'basemap.json',
   'cities.json',
   'coast.json',

@@ -1,7 +1,7 @@
-import { el, fmt, signed, tone, dateLabel } from './shared.js?v=3.2.1'
-import { valid, wind } from './weather.js?v=3.2.1'
-import { weather, icon } from './icons.js?v=3.2.1'
-import { statuses, charm, pressureSummary } from './pressure.js?v=3.2.1'
+import { el, fmt, signed, tone, dateLabel } from './shared.js?v=3.3'
+import { valid, wind } from './weather.js?v=3.3'
+import { weather, icon } from './icons.js?v=3.3'
+import { statuses, charm, pressureSummary } from './pressure.js?v=3.3'
 
 function pressureCell(row) {
   const { level, incomplete, time } = row
@@ -14,7 +14,6 @@ function pressureCell(row) {
 
 function pressureGuide() {
   return `<details class="pressureGuide"><summary>気圧と体調の目安</summary>
-   <p>選んだ時刻と前後6時間の気圧を比べ、最も大きな変化で判定します。体調への影響には個人差があります。</p>
    ${statuses.map((status, i) => `<div>${pressureSummary(i)}<small>${status.threshold}</small></div>`).join('')}
    </details>`
 }
@@ -124,7 +123,8 @@ export function chart(day, now) {
   <div class="row bands"><div class="label">体調目安</div>${col(pressureCell)}</div>
   <div class="row times" id="hourly"><div class="label">時刻 <small>JST</small></div>${col((r, i) => i + '時')}</div>
   ${dataRows.map(([name, unit, fn]) => `<div class="row"><div class="label">${name}<small>${unit}</small></div>${col(fn)}</div>`).join('')}`
-  el('readout').innerHTML = pressureGuide() + '<span>* 一部の時間・モデルが欠測　— データなし</span>'
+  el('readout').innerHTML =
+    pressureGuide() + (rows.some((r) => r.incomplete) ? '<span>* 一部欠測</span>' : '')
   function inspect(i, tooltip) {
     const r = rows[i],
       change = r.pressure - rows[i - 1]?.pressure

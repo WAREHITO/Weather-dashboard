@@ -1,7 +1,7 @@
-import { cat } from './kittens.js?v=3.2.1'
-import { hourlyPanel } from './pollen-hourly.js?v=3.2.1'
-import { nearest, valid } from './weather.js?v=3.2.1'
-import { el, request } from './shared.js?v=3.2.1'
+import { cat } from './kittens.js?v=3.3'
+import { hourlyPanel } from './pollen-hourly.js?v=3.3'
+import { nearest, valid } from './weather.js?v=3.3'
+import { el, request, logFailure, failureReason } from './shared.js?v=3.3'
 
 export const ranks = [
   [0, '少ない', '10未満', '#50d8b5'],
@@ -26,15 +26,6 @@ export function kitten(level) {
   return cat(level, ranks[level][3])
 }
 
-const link = 'https://www.env.go.jp/chemi/anzen/kafun/'
-const forecastBase = 'https://weathernews.jp/pollen/'
-
-function localForecast(directory, city) {
-  const region = Object.keys(directory).find((key) => directory[key].includes(city.id))
-  const a = el('localPollen')
-  a.href = region ? forecastBase + region + '/' + city.id + '/' : forecastBase
-  a.textContent = (region ? city.name + 'の' : '全国の') + '花粉予報 ↗'
-}
 const dateText = (i) => {
   const d = new Date(Date.UTC(2026, 0, 1 + i))
   return d.getUTCMonth() + 1 + '月' + d.getUTCDate() + '日'
@@ -43,16 +34,15 @@ export async function initPollen(cities) {
   const root = el('pollen')
   root.innerHTML = `<h2>${cat()}花粉飛散情報</h2>
   <div id="wxPanel"></div>
-  <div class="pollenOut"><a id="localPollen" href="${forecastBase}" target="_blank" rel="noreferrer">全国の花粉予報 ↗</a><small>ウェザーニュース</small></div>
   <div id="pastPollen">過去の観測記録を読み込み中…</div>
   <details id="pollenCalc"><summary>別の観測値でランクを調べる</summary>
-  <p>スギまたはヒノキの1日あたりの観測値（個/cm²）を入力してください。空気中の濃度（個/m³）は使えません。</p>
+  <p>スギ・ヒノキの1日あたりの観測値（個/cm²）</p>
   <label>観測値 <input type="number" min="0" step="any" inputmode="decimal" id="pollenCount" placeholder="個/cm²"/></label>
   <output for="pollenCount" id="personalRank"></output></details>
   <div id="pollenGuide">
   <h3>飛散量の5段階 <small>1日あたりの個数 / cm²</small></h3>
   <div class="pollenRanks">${ranks.map(([, name, range, color], i) => `<div style="color:${color}">${kitten(i)}<b>${name}</b><small>${range}</small></div>`).join('')}</div>
-  <p>日本花粉学会「花粉情報等標準化委員会」2023年12月1日発表の基準。症状の強さには個人差があります。</p></div>`
+</div>`
   const showHourly = hourlyPanel()
   el('pollenCount').oninput = (e) => {
     const level = pollenRank(e.target.valueAsNumber)
@@ -63,21 +53,15 @@ export async function initPollen(cities) {
           : '0以上の数値を入力してください'
         : kitten(level) + '<b style="color:' + ranks[level][3] + '">' + ranks[level][1] + '</b>'
   }
-  const directory = await request(new URL('./pollen-links.json', location.href).href, (x) => x).catch((e) => {
-    el('localPollen').after(document.createTextNode('地点別リンク取得失敗 ' + e.message))
-    return {}
-  })
   let reports
   try {
     reports = await request(new URL('./pollen-2026.json', location.href).href, (data) =>
       data.map((r) => ({ ...cities.find((c) => c.id === r.id), ...r })),
     )
   } catch (e) {
-    el('pastPollen').textContent = '過去の観測記録を取得できません。' + e.message
-    return (city, force) => {
-      showHourly(city, force)
-      localForecast(directory, city)
-    }
+    logFailure('花粉の日別記録', e.message)
+    el('pastPollen').textContent = '花粉の日別記録　' + failureReason(e.message)
+    return showHourly
   }
   el('pastPollen').innerHTML =
     `<div class="pollenHeading"><strong>スギ・ヒノキの日別記録</strong><span>2026年 1〜5月</span></div>
@@ -87,7 +71,7 @@ export async function initPollen(cities) {
   <div id="pollenPlot"></div>
   <div class="pollenMonths">${[1, 2, 3, 4, 5].map((n) => '<span>' + n + '月</span>').join('')}</div>
   <div class="pollenStepper"><button aria-label="前の観測日" id="prevPollen">‹</button><input aria-label="過去の観測日" type="range" min="0" max="150" id="pollenDay"/><button aria-label="次の観測日" id="nextPollen">›</button><button id="peakPollen">最多日</button></div>
-  <p>出典　<a href="${link}" target="_blank" rel="noreferrer">環境省 花粉飛散量調査 ↗</a>（ダーラム法）<br>斜線は欠測・記録なし。グラフは選んだ観測地点の日別値です。</p>`
+  <p>斜線は記録なし</p>`
   el('pollenValue').after(el('pollenGuide'))
   let species = 'cedar',
     cityId
@@ -150,7 +134,6 @@ export async function initPollen(cities) {
     showHourly(city, force)
     if (city.id === cityId) return
     cityId = city.id
-    localForecast(directory, city)
     const local = reports.filter((r) => r.pref === city.pref)
     place.value = reports.indexOf(nearest(city, local.length ? local : reports))
     draw()

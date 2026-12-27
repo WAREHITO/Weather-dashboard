@@ -9,17 +9,17 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <link rel="stylesheet" href="./style.css?v=3.2.1" />
-    <link rel="stylesheet" href="./pressure.css?v=3.2.1" />
-    <link rel="stylesheet" href="./radar.css?v=3.2.1" />
-    <link rel="stylesheet" href="./pollen.css?v=3.2.1" />
-    <link rel="stylesheet" href="./mobile.css?v=3.2.1" />
+    <link rel="stylesheet" href="./style.css?v=3.3" />
+    <link rel="stylesheet" href="./pressure.css?v=3.3" />
+    <link rel="stylesheet" href="./radar.css?v=3.3" />
+    <link rel="stylesheet" href="./pollen.css?v=3.3" />
+    <link rel="stylesheet" href="./mobile.css?v=3.3" />
   </head>
   <body data-view="pressure">
     <header>
-      <a class="brand" href="./"
+      <button class="brand" aria-label="そらチャートの情報" aria-haspopup="dialog"
         ><img src="./icon.svg" width="34" height="34" alt="" />そらチャート<small id="version"></small
-      ></a>
+      ></button>
       <div class="search">
         <label
           ><i data-icon="search"></i
@@ -51,7 +51,6 @@
         <a href="#weekly" aria-label="週間予報" title="週間予報" data-icon="calendar"></a>
         <a href="#pollen" aria-label="花粉飛散情報" title="花粉飛散情報" data-icon="pollen"></a>
         <a href="#life" aria-label="生活指数" title="生活指数" data-icon="sun"></a>
-        <a href="#sources" aria-label="取得状況" title="取得状況" data-icon="info"></a>
       </nav>
       <main>
         <section id="main">
@@ -77,7 +76,7 @@
           </div>
           <div id="mini"></div>
           <div id="alerts" aria-live="polite"></div>
-          <div id="notice"></div>
+          <div id="notice" role="status"></div>
           <div id="forecast">
             <div id="quote"></div>
             <div class="key" id="key"></div>
@@ -90,15 +89,6 @@
         <section id="weekly"></section>
         <section id="pollen"></section>
         <section id="life"></section>
-        <section id="sources"></section>
-        <footer>
-          日本時間（JST）・ 予報は参考情報です。防災判断には<a href="https://www.jma.go.jp/bosai/warning/"
-            >気象庁の最新情報</a
-          >をご確認ください。<br />
-          データ提供　<a href="https://open-meteo.com/">Open-Meteo</a>（CC BY 4.0・加工）／
-          <a href="https://www.jma.go.jp/">気象庁</a> ／
-          <a href="https://github.com/WAREHITO/Weather-dashboard#readme">出典・計算方法・使い方</a>
-        </footer>
       </main>
       <aside id="watch">
         <section>
@@ -121,7 +111,14 @@
       <button data-page="weekly"><i data-icon="calendar"></i>週間</button>
       <button data-page="pollen"><i data-icon="pollen"></i>花粉</button>
     </nav>
+    <dialog id="credits" aria-label="そらチャートの情報">
+      <p>予報　Open-Meteo（CC BY 4.0・加工）<br />
+        警報・実況・雨雲　気象庁（加工）<br />
+        時間別花粉　ウェザーニュースのポールンロボで観測<br />
+        日別花粉　環境省 花粉飛散量調査（加工）</p>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <noscript>このアプリには JavaScript が必要です。</noscript>
-    <script type="module" src="./app.js?v=3.2.1"></script>
+    <script type="module" src="./app.js?v=3.3"></script>
   </body>
 </html>

@@ -84,8 +84,8 @@ def trace(page, url):
     page.on("requestfailed", finish)
     try:
         result["page_http"] = page.goto(url, wait_until="domcontentloaded").status
-        page.wait_for_function("""document.querySelectorAll('#sources h3').length >= 2 &&
-                                !document.querySelector('#sources').textContent.includes('取得中')""",
+        page.wait_for_function("""window.soraStatus && new Set(soraStatus().map(r=>r.city)).size >= 2 &&
+                                soraStatus().every(r => !r.state.startsWith('取得中'))""",
                                timeout=60000)
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(1500)  # Also catch an accidental second launch when a worker takes control.

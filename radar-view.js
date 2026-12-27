@@ -1,5 +1,5 @@
-import { el, request } from './shared.js?v=3.2.1'
-import { icon } from './icons.js?v=3.2.1'
+import { el, request, failureReason } from './shared.js?v=3.3'
+import { icon } from './icons.js?v=3.3'
 import {
   catalogs,
   parseTimes,
@@ -11,7 +11,7 @@ import {
   project,
   viewport,
   palette,
-} from './radar.js?v=3.2.1'
+} from './radar.js?v=3.3'
 
 const markup = `
 <div class="radarMap">
@@ -23,7 +23,7 @@ const markup = `
     <button id="rReset" title="選択地点に戻る" aria-label="選択地点に戻る">${icon('aim')}</button>
   </div>
   <div id="rNotice" role="status"></div>
-  <div id="rErrors" hidden><a href="#sources"></a><button id="rRetry">再取得</button></div>
+  <div id="rErrors" hidden><span></span><button id="rRetry">再取得</button></div>
 </div>
 <div class="radarLegend">
  <b>雨の強さ <small>mm/h</small></b>
@@ -41,7 +41,7 @@ const markup = `
   </div>
   <button id="rNow">最新の実況</button>
 </div>
-<p><a href="https://www.jma.go.jp/bosai/nowc/" target="_blank" rel="noopener">気象庁 高解像度降水ナウキャスト ↗</a>　日本時間・5分間隔。無色の部分には観測範囲外も含みます。斜線は画像を取得できなかった範囲です。<br>地図をドラッグして移動できます。背景地図は Natural Earth を加工しています。</p>`
+<p>無色には観測範囲外も含みます。斜線は欠測です。</p>`
 
 const clamp = (x, min, max) => Math.max(min, Math.min(x, max))
 const [west, north] = project(119, 48),
@@ -96,15 +96,12 @@ export async function showRadar(city, cities, status) {
   function report(failures = [], total = 0) {
     const errors = [...sourceErrors, ...failures]
     el('rErrors').hidden = !errors.length
-    const missing =
-      failures.length && failures.length < total
-        ? '斜線部の画像を取得不可'
-        : failures.length
-          ? '降水画像を取得不可'
-          : ''
-    el('rErrors').querySelector('a').textContent = !errors.length
-      ? ''
-      : [...sourceErrors.map((e) => e.name + 'を取得不可'), missing].filter(Boolean).join(' ／ ') + ' ・ 詳細'
+    const messages = sourceErrors.map((e) => e.name + '　' + failureReason(e.message))
+    if (failures.length) {
+      const label = failures.length < total ? '斜線部' : '降水画像'
+      messages.push(label + '　' + failureReason(failures[0].message))
+    }
+    el('rErrors').querySelector('span').textContent = messages.join(' ／ ')
     status(errors.length ? '取得不可' : '取得済み', errors.map((e) => e.message).join('\n'))
   }
   function view() {
@@ -159,7 +156,7 @@ export async function showRadar(city, cities, status) {
       stamp(i)
       const failures = tiles.filter((t) => t.error).map((t) => ({ message: t.error }))
       report(failures, tiles.length)
-      notice.textContent = failures.length === tiles.length ? '降水画像を取得不可' : ''
+      notice.textContent = ''
       loaded = true
       if (failures.length === tiles.length) stop()
       else queueNext()

@@ -71,8 +71,8 @@ def check(browser, server):
         expect(page.locator("#version")).to_have_text("v" + RELEASE, timeout=20000)
         expect(page.locator("#radarTab")).to_be_visible()
         expect(page.locator(".pressureGuide .charm")).to_have_count(5)
-        expect(page.locator("#sources")).to_contain_text("新宿区")
-        expect(page.locator("#sources")).not_to_contain_text("取得中")
+        page.wait_for_function("soraStatus().some(r => r.city === '新宿区') && soraStatus().every(r => !r.state.startsWith('取得中'))")
+        expect(page.locator("#sources, a[href^=http]")).to_have_count(0)
         assert page.evaluate("caches.keys()") == ["sora-v" + RELEASE]
         assert page.evaluate("!!navigator.serviceWorker.controller")
     second.wait_for_timeout(1000)

@@ -89,7 +89,7 @@
   padding: 3px 6px 3px 12px;
   font-size: 13px;
 }
-#rErrors a {
+#rErrors span {
   color: #ffaaa2;
 }
 #rRetry {

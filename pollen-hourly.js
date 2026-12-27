@@ -1,4 +1,4 @@
-import { el, request } from './shared.js?v=3.2.1'
+import { el, request, logFailure, failureReason } from './shared.js?v=3.3'
 
 const source = 'https://wxtech.weathernews.com/opendata/v1/pollen'
 const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
@@ -56,13 +56,11 @@ export function hourlyPanel() {
   const panel = el('wxPanel')
   panel.innerHTML = `<div class="pollenHeading"><strong id="wxPlace"></strong><span>時間別 ・ 日本時間</span></div>
     <div class="wxControls"><input type="date" id="wxDay" aria-label="時間別の観測日" min="2022-02-03"/>
-    <button id="wxToday">今日</button><button id="wxSpring">2026/3/1</button></div>
+    <button id="wxToday">今日</button></div>
     <div id="wxResult" aria-live="polite"></div>
     <div id="wxGraph" hidden><div id="wxPlot"></div>
     <div class="pollenMonths"><span>0時</span><span>6時</span><span>12時</span><span>18時</span></div>
-    <small id="wxCount"></small></div>
-    <details hidden id="wxError"><summary>取得の詳細</summary><div></div></details>
-    <p><a href="https://wxtech.weathernews.com/products/data/services/opendata-pollen/" target="_blank" rel="noreferrer">ウェザーニュースのポールンロボで観測 ↗</a><br>季節限定の配信です。樹種別の内訳はなく、学会の5段階判定には使いません。</p>`
+    <small id="wxCount"></small></div>`
   const picker = el('wxDay')
   picker.value = picker.max = today()
   let selected,
@@ -84,7 +82,7 @@ export function hourlyPanel() {
     const turn = ++sequence
     clearTimeout(timer)
     active = ''
-    el('wxGraph').hidden = el('wxError').hidden = true
+    el('wxGraph').hidden = true
     if (!day || !picker.validity.valid) {
       el('wxResult').textContent = '2022年2月3日から今日までの日付を選んでください'
       return
@@ -101,6 +99,7 @@ export function hourlyPanel() {
           const hours = await request(url, (csv) => parseHourly(csv, id, day), true)
           data = { hours, time: Date.now() }
         } catch (error) {
+          logFailure('時間別花粉 ' + id + ' ' + day, error.message)
           data = { error, time: Date.now() }
         }
         if (turn !== sequence) return
@@ -113,9 +112,7 @@ export function hourlyPanel() {
         el('wxResult').textContent =
           error.status === 404 && error.message.includes('data does not exist')
             ? 'この日の配信データはありません'
-            : '取得不可'
-        el('wxError').lastChild.textContent = error.message
-        el('wxError').hidden = false
+            : failureReason(error.message)
       } else if (!hours.some((v) => v !== null)) {
         el('wxResult').textContent = 'この日の観測値はすべて欠測です'
       } else drawHours(hours, day)
@@ -127,11 +124,6 @@ export function hourlyPanel() {
   }
   el('wxToday').onclick = () => {
     follow = true
-    update()
-  }
-  el('wxSpring').onclick = () => {
-    follow = false
-    picker.value = '2026-03-01'
     update()
   }
   new IntersectionObserver(([entry]) => {

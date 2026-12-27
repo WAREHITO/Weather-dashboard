@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#131722" />
+    <title>そらチャート | 気圧・天気・雨雪予測</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt="" />そらチャート</a>
+      <div class="search">
+        <label
+          ><i data-icon="search"></i
+          ><input
+            id="query"
+            type="search"
+            placeholder="市区町村を検索"
+            autocomplete="off"
+            aria-label="市区町村を検索"
+        /></label>
+        <div id="results" hidden></div>
+      </div>
+      <button id="geo" title="現在地から最寄り地点を表示" aria-label="現在地">
+        <i data-icon="aim"></i><span>現在地</span>
+      </button>
+      <span class="space"></span><span id="timestamp"></span>
+      <button id="refresh" title="再取得" aria-label="再取得"><i data-icon="refresh"></i></button>
+      <button id="watchButton" title="ウォッチリスト" aria-label="ウォッチリスト">
+        <i data-icon="list"></i>
+      </button>
+    </header>
+    <div id="message" role="status" hidden></div>
+    <div class="layout">
+      <nav id="rail" aria-label="パネル">
+        <a href="#main" aria-label="気圧チャート" title="気圧チャート" data-icon="chart"></a>
+        <a href="#track" aria-label="雨雲・雪雲" title="雨雲・雪雲" data-icon="cloud"></a>
+        <a href="#hourly" aria-label="時間別" title="時間別" data-icon="clock"></a>
+        <a href="#weekly" aria-label="週間予報" title="週間予報" data-icon="calendar"></a>
+        <a href="#life" aria-label="生活指数" title="生活指数" data-icon="sun"></a>
+        <a href="#sources" aria-label="取得状況" title="取得状況" data-icon="info"></a>
+      </nav>
+      <main>
+        <section id="main">
+          <div class="toolbar">
+            <div class="tabs">
+              <button id="pressureTab" class="on"><i data-icon="chart"></i>気圧</button
+              ><button id="trackTab"><i data-icon="cloud"></i>雨雲・雪雲</button>
+            </div>
+            <span class="space"></span>
+            <div id="dateTabs" class="tabs">
+              <button class="on" id="today">今日</button><button id="tomorrow">明日</button>
+            </div>
+            <button id="expand" aria-label="チャートの拡大・縮小" title="チャートの拡大・縮小">
+              <i data-icon="expand"></i>
+            </button>
+          </div>
+          <div class="location">
+            <h1 id="place">読込中</h1>
+            <button id="star" aria-label="お気に入りを切替"></button><span id="region"></span
+            ><span class="space"></span><span id="date"></span>
+          </div>
+          <div id="mini"></div>
+          <div id="alerts" aria-live="polite"></div>
+          <div id="notice"></div>
+          <div id="forecast">
+            <div id="quote"></div>
+            <div class="key" id="key"></div>
+            <div class="plotScroll" id="scroll"><div id="grid"></div></div>
+            <div id="readout"></div>
+          </div>
+          <div id="track" hidden></div>
+        </section>
+        <section id="weekly"></section>
+        <section id="life"></section>
+        <section id="sources"></section>
+        <footer>
+          日本時間（JST）・ 予報は参考情報です。防災判断には<a href="https://www.jma.go.jp/bosai/warning/"
+            >気象庁の最新情報</a
+          >をご確認ください。<br />
+          データ提供　<a href="https://open-meteo.com/">Open-Meteo</a>（CC BY 4.0・加工）／
+          <a href="https://www.jma.go.jp/">気象庁</a> ／
+          <a href="https://github.com/WAREHITO/Weather-dashboard#readme">出典・計算方法・使い方</a>
+        </footer>
+      </main>
+      <aside id="watch">
+        <section>
+          <h2>
+            <i data-icon="list"></i>ウォッチリスト<span class="space"></span
+            ><button id="add" aria-label="地点を検索" data-icon="plus"></button
+            ><button id="close" aria-label="閉じる" data-icon="close"></button>
+          </h2>
+          <div id="favorites"></div>
+        </section>
+        <section id="detail"></section>
+        <section id="station"></section>
+        <section id="warning"></section>
+      </aside>
+    </div>
+    <noscript>このアプリには JavaScript が必要です。</noscript>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

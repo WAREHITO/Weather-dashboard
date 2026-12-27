@@ -117,6 +117,7 @@ async def check(page):
 
     await page.route("**/*", intercept)
     await page.clock.install(time=START + timedelta(hours=10))
+    await page.add_init_script("localStorage.setItem('sora:cat', '3')")  # v3.2 mask selection
     await page.goto("http://localhost" + PREFIX)
     assert not errors, errors
     await expect(page.locator("#favorites")).to_contain_text("21.5")
@@ -212,10 +213,10 @@ async def check(page):
         await expect(page.locator("#wxError")).to_be_hidden()
         await page.locator("#wxToday").click()
         await expect(page.locator("#wxGraph")).to_be_hidden()
-        for button in await page.locator("#catOptions button").all():
-            await button.click()
-            await expect(button).to_have_attribute("aria-pressed", "true")
-            await expect(page.locator(".pollenRanks .kitten")).to_have_count(5)
+        await expect(page.locator("#catOptions")).to_have_count(0)
+        await expect(page.locator(".pollenRanks .kitten circle")).to_have_count(5)
+        await expect(page.locator("#pollenValue .kitten circle")).to_have_count(1)
+        await expect(page.locator("#pollen h2 circle")).to_have_count(0)
         await page.locator("#cedar").click()
         await expect(page.locator("#pollenValue")).to_contain_text("323.5")
         await page.locator("#cypress").click()

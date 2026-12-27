@@ -278,14 +278,12 @@
   padding: 8px 0 0;
   color: #b2bfd4;
 }
-.wxControls,
-#catOptions {
+.wxControls {
   display: flex;
   gap: 6px;
   align-items: center;
 }
 .wxControls button,
-#catOptions button,
 #wxDay {
   background: #1c2639;
   border-radius: 8px;
@@ -361,32 +359,10 @@
   font-size: 12px;
   color: #adbbcf;
 }
-#catOptions {
-  background: #0c1019;
-  padding: 3px;
-  border-radius: 9px;
-  gap: 2px;
-  margin-bottom: 9px;
-}
-#catOptions button {
-  flex: 1;
-  background: transparent;
-  padding: 0;
-  font-weight: 600;
-  font-size: 13px;
-  color: #b2bfd4;
-}
-#catOptions button[aria-pressed='true'] {
-  background: #243b63;
-  color: #abd2ff;
-}
 @media (max-width: 380px) {
   .wxControls button,
   #wxDay {
     padding: 0 6px;
-  }
-  #catOptions button {
-    font-size: 12px;
   }
   #wxResult span {
     font-size: 12px;

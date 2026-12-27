@@ -1,4 +1,4 @@
-import { el, request } from './shared.js?v=3.2'
+import { el, request } from './shared.js?v=3.2.1'
 
 const source = 'https://wxtech.weathernews.com/opendata/v1/pollen'
 const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)

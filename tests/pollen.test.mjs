@@ -35,7 +35,6 @@ test('環境省による28観測地点、千代田区の実測値と飛散総数
 })
 
 import { parseHourly } from '../pollen-hourly.js'
-import { cat, designs } from '../kittens.js'
 
 test('花粉の時間別CSVは欠測とゼロを区別し、別地点・別日・重複・異常値を拒否する', () => {
   const line = '13201,2026-03-01T01:00:00+09:00,0'
@@ -52,9 +51,11 @@ test('花粉の時間別CSVは欠測とゼロを区別し、別地点・別日�
   ])
     assert.throws(() => parse(invalid))
 })
-test('シャム猫4案はそれぞれ異なる5段階を描画する', () => {
-  const drawings = designs.flatMap((_, i) =>
-    ranks.map((rank, n) => cat(n, i, rank[3]).split('data-level="' + n + '">')[1]),
-  )
-  assert.equal(new Set(drawings).size, 20)
+test('5段階のシャム猫は各ランクの色と固有の数字を表示する', () => {
+  const digits = ranks.map((rank, level) => {
+    const svg = kitten(level)
+    assert.ok(svg.includes('<circle') && svg.includes(`fill="${rank[3]}"`))
+    return svg.match(/<path d="([^"]+)"[^>]*stroke-width="4.3"/)[1]
+  })
+  assert.equal(new Set(digits).size, 5)
 })

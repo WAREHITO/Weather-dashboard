@@ -1,5 +1,3 @@
-// Four alternatives for the same five levels. All artwork uses a square 80-unit grid.
-export const designs = ['表情', '数字', 'カラー', 'マスク']
 const cream = '#ffebc8',
   seal = '#533b3d',
   blue = '#98e3ff',
@@ -27,21 +25,19 @@ function eyes(level, color) {
     4.4,
   )
 }
-function face(level, mono) {
-  const fur = mono || cream,
-    points = mono ? ink : seal
+function face(level) {
   return (
-    path('M6 36L5 11Q5 3 13 7L30 18Q40 16 50 18L67 7Q75 3 75 11L74 36C86 63 62 73 40 73S-6 63 6 36', fur) +
-    path('M10 30 9 10 26 20Q16 23 10 30M70 30 71 10 54 20Q64 23 70 30', points) +
-    path('M40 31C18 16 5 42 16 53Q19 57 27 58Q40 73 53 58Q61 57 64 53C75 42 62 16 40 31', points) +
-    eyes(level, mono || blue) +
-    path('M35 49Q40 47 45 49Q40 58 35 49', mono || '#ffadb0') +
+    path('M6 36L5 11Q5 3 13 7L30 18Q40 16 50 18L67 7Q75 3 75 11L74 36C86 63 62 73 40 73S-6 63 6 36', cream) +
+    path('M10 30 9 10 26 20Q16 23 10 30M70 30 71 10 54 20Q64 23 70 30', seal) +
+    path('M40 31C18 16 5 42 16 53Q19 57 27 58Q40 73 53 58Q61 57 64 53C75 42 62 16 40 31', seal) +
+    eyes(level, blue) +
+    path('M35 49Q40 47 45 49Q40 58 35 49', '#ffadb0') +
     [
-      line('M34 55q3 4 6 0 3 4 6 0', fur, 2.5),
+      line('M34 55q3 4 6 0 3 4 6 0', cream, 2.5),
       '',
-      path('M40 53q-9 11 0 11t0-11', mono || blue),
-      path('M17 49q-13 16-2 16 9 0 2-16', mono ? ink : blue),
-      path('M17 49q-13 16-2 16 9 0 2-16M63 49q13 16 2 16-9 0-2-16', mono ? ink : blue),
+      path('M40 53q-9 11 0 11t0-11', blue),
+      path('M17 49q-13 16-2 16 9 0 2-16', blue),
+      path('M17 49q-13 16-2 16 9 0 2-16M63 49q13 16 2 16-9 0-2-16', blue),
     ][level]
   )
 }
@@ -60,32 +56,8 @@ function badge(level, color) {
     line(digits[level], ink, 4.3)
   )
 }
-function mask(level, color) {
-  const meter = Array.from(
-    { length: 5 },
-    (_, i) =>
-      `<rect x="${4 + i * 15}" y="70" width="12" height="7" rx="2" fill="${i <= level ? color : '#526179'}"/>`,
-  ).join('')
-  return (
-    `<g transform="translate(5 -1) scale(.875)">${face(level)}
-    ${path('M16 49Q40 40 64 49L61 65Q40 80 19 65Z', '#f7fcff')}
-    ${line('M28 54h24M31 61h18', '#82add0', 3)}</g>` + meter
-  )
-}
-export function cat(level, style, color) {
-  let drawing
-  switch (style) {
-    case 1:
-      drawing = badge(level, color)
-      break
-    case 2:
-      drawing = face(level, color)
-      break
-    case 3:
-      drawing = mask(level, color)
-      break
-    default:
-      drawing = face(level)
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" class="kitten" aria-hidden="true" data-level="${level}">${drawing}</svg>`
+export function cat(level, color) {
+  // The heading has no measurement, so it should never show a rank.
+  const drawing = level === undefined ? face(0) : badge(level, color)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" class="kitten" aria-hidden="true">${drawing}</svg>`
 }

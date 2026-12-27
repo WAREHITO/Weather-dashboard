@@ -1,7 +1,7 @@
-import { cat, designs } from './kittens.js?v=3.2'
-import { hourlyPanel } from './pollen-hourly.js?v=3.2'
-import { nearest, valid } from './weather.js?v=3.2'
-import { el, request } from './shared.js?v=3.2'
+import { cat } from './kittens.js?v=3.2.1'
+import { hourlyPanel } from './pollen-hourly.js?v=3.2.1'
+import { nearest, valid } from './weather.js?v=3.2.1'
+import { el, request } from './shared.js?v=3.2.1'
 
 export const ranks = [
   [0, '少ない', '10未満', '#50d8b5'],
@@ -22,9 +22,8 @@ export function peakDay(values) {
   return index
 }
 
-let design = 1
 export function kitten(level) {
-  return cat(level, design, ranks[level][3])
+  return cat(level, ranks[level][3])
 }
 
 const link = 'https://www.env.go.jp/chemi/anzen/kafun/'
@@ -40,11 +39,9 @@ const dateText = (i) => {
   const d = new Date(Date.UTC(2026, 0, 1 + i))
   return d.getUTCMonth() + 1 + '月' + d.getUTCDate() + '日'
 }
-export async function initPollen(cities, store) {
-  const saved = store.get('cat', 1)
-  if (Number.isInteger(saved) && designs[saved]) design = saved
+export async function initPollen(cities) {
   const root = el('pollen')
-  root.innerHTML = `<h2>${cat(0, 0, ranks[0][3])}花粉飛散情報</h2>
+  root.innerHTML = `<h2>${cat()}花粉飛散情報</h2>
   <div id="wxPanel"></div>
   <div class="pollenOut"><a id="localPollen" href="${forecastBase}" target="_blank" rel="noreferrer">全国の花粉予報 ↗</a><small>ウェザーニュース</small></div>
   <div id="pastPollen">過去の観測記録を読み込み中…</div>
@@ -53,21 +50,10 @@ export async function initPollen(cities, store) {
   <label>観測値 <input type="number" min="0" step="any" inputmode="decimal" id="pollenCount" placeholder="個/cm²"/></label>
   <output for="pollenCount" id="personalRank"></output></details>
   <div id="pollenGuide">
-  <div id="catOptions" role="group" aria-label="シャム猫のデザイン">${designs.map((name, i) => `<button aria-pressed="${design === i}">${'ABCD'[i]} ${name}</button>`).join('')}</div>
   <h3>飛散量の5段階 <small>1日あたりの個数 / cm²</small></h3>
   <div class="pollenRanks">${ranks.map(([, name, range, color], i) => `<div style="color:${color}">${kitten(i)}<b>${name}</b><small>${range}</small></div>`).join('')}</div>
   <p>日本花粉学会「花粉情報等標準化委員会」2023年12月1日発表の基準。症状の強さには個人差があります。</p></div>`
   const showHourly = hourlyPanel()
-  const options = el('catOptions')
-  Array.from(options.children).forEach((button, i) => {
-    button.onclick = () => {
-      design = i
-      store.set('cat', i)
-      for (const choice of options.children) choice.setAttribute('aria-pressed', choice === button)
-      for (const icon of root.querySelectorAll(':is(#pollenGuide,#personalRank,#pollenValue) .kitten'))
-        icon.outerHTML = kitten(+icon.dataset.level)
-    }
-  })
   el('pollenCount').oninput = (e) => {
     const level = pollenRank(e.target.valueAsNumber)
     el('personalRank').innerHTML =

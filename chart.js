@@ -1,7 +1,7 @@
-import { el, fmt, signed, tone, dateLabel } from './shared.js'
-import { valid, wind } from './weather.js'
-import { weather, icon } from './icons.js'
-import { statuses, charm, pressureSummary } from './pressure.js'
+import { el, fmt, signed, tone, dateLabel } from './shared.js?v=3.0'
+import { valid, wind } from './weather.js?v=3.0'
+import { weather, icon } from './icons.js?v=3.0'
+import { statuses, charm, pressureSummary } from './pressure.js?v=3.0'
 
 function pressureCell(row) {
   const { level, incomplete, time } = row

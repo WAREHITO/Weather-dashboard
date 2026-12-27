@@ -1,4 +1,4 @@
-import { applyPressure } from './pressure.js'
+import { applyPressure } from './pressure.js?v=3.0'
 export const models = ['jma_msm', 'jma_gsm', 'ecmwf_ifs025', 'gfs_seamless', 'icon_seamless']
 export const names = ['MSM', 'GSM', 'ECMWF', 'GFS', 'ICON']
 export const valid = Number.isFinite
@@ -20,19 +20,24 @@ export const fields = {
   sun: 'sunshine_duration',
 }
 
-export function forecastUrl(city) {
+export function modelUrl(latitude, longitude, variables) {
   const params = new URLSearchParams({
-    latitude: city.lat,
-    longitude: city.lon,
+    latitude,
+    longitude,
     timezone: 'Asia/Tokyo',
     models: models.join(','),
+    ...variables,
+  })
+  return 'https://api.open-meteo.com/v1/forecast?' + params
+}
+export function forecastUrl(city) {
+  return modelUrl(city.lat, city.lon, {
     wind_speed_unit: 'ms',
     past_days: 1,
     forecast_days: 8,
     hourly: Object.values(fields).join(','),
     daily: 'sunrise,sunset',
   })
-  return 'https://api.open-meteo.com/v1/forecast?' + params
 }
 export function normalize(data, model) {
   const h = data.hourly,
@@ -100,6 +105,9 @@ function median(a) {
   const n = a.length
   return !n ? null : n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2
 }
+export function weightedMedian(a) {
+  return median([a[0], ...a].filter(valid))
+}
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
 const max = (a) => (a.length ? Math.max(...a) : null)
 const min = (a) => (a.length ? Math.min(...a) : null)
@@ -110,8 +118,7 @@ export function blend(rows) {
   const get = (key) => rows.map((r) => r?.[key])
   const out = {}
   for (const k of ['temp', 'rh', 'speed', 'rain', 'pressure', 'dew', 'sun']) {
-    const a = get(k)
-    out[k] = median([a[0], ...a].filter(valid))
+    out[k] = weightedMedian(get(k))
   }
   const p = get('prob').slice(2).filter(valid)
   out.prob = mean(p)

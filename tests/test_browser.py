@@ -1,0 +1,192 @@
+"""Offline Chromium regression test. Run with Python 3.10+, Playwright >=1.45 and Chromium:
+    python tests/test_browser.py
+All traffic is intercepted, including the local app under a Pages-style subdirectory.
+"""
+
+import asyncio
+import json
+import shutil
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.async_api import async_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+PREFIX = "/Weather-dashboard/"
+MODELS = "jma_msm,jma_gsm,ecmwf_ifs025,gfs_seamless,icon_seamless"
+START = datetime(2026, 6, 1, tzinfo=timezone(timedelta(hours=9)))
+CORS = {"Access-Control-Allow-Origin": "*"}
+HACHIOJI, SHINJUKU, TACHIKAWA = 35.6669, 35.6896, 35.713889
+AREAS = ["1320100", "1310400", "1320200"]
+
+
+def meteo_data(grid):
+    hours = range(48) if grid else range(-24, 192)
+    fields = {"precipitation": 1, "rain": 1, "showers": 0, "snowfall": 0}
+    if not grid:
+        fields.update(
+            temperature_2m=20, relative_humidity_2m=50, wind_speed_10m=2, wind_direction_10m=90,
+            pressure_msl=1010, precipitation_probability=30, weather_code=1, uv_index=4,
+            dew_point_2m=11, sunshine_duration=1800,
+        )
+    hourly = {"time": [(START + timedelta(hours=h)).strftime("%Y-%m-%dT%H:00") for h in hours]}
+    for i, model in enumerate(MODELS.split(",")):
+        for name, value in fields.items():
+            # Different temperatures make the MSM double weighting visible (21.5 °C).
+            hourly[f"{name}_{model}"] = [value + (i if name == "temperature_2m" else 0)] * len(hours)
+    if grid:
+        return [{"location_id": n, "hourly": hourly} for n in range(49)]
+    return {"hourly": hourly}
+
+
+def jma_data(path):
+    if "warning/" in path:
+        items = [{"areaCode": code, "kinds": [{"status": "発表警報・注意報はなし"}]} for code in AREAS]
+        return [{"dataTypeCode": "TEST", "reportDatetime": START.isoformat(), "warning": {"class20Items": items}}]
+    if "amedastable" in path:
+        return {"1": {"lat": [35, 40], "lon": [139, 19], "kjName": "テスト地点"}}
+    if "map/" in path:
+        return {"1": {"temp": [21, 0]}}
+    raise AssertionError(f"Unmocked JMA path: {path}")
+
+
+async def check(page):
+    errors = []
+    calls = []
+    retries = 0
+    active = 0
+    responses = {grid: json.dumps(meteo_data(grid)) for grid in (False, True)}
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    async def intercept(route):
+        nonlocal retries, active
+        url = urlsplit(route.request.url)
+        if url.hostname == "localhost" and url.path.startswith(PREFIX):
+            path = ROOT / (url.path[len(PREFIX):] or "index.html")
+            if path.parent == ROOT and path.is_file():
+                return await route.fulfill(path=path)
+        if url.hostname == "www.jma.go.jp":
+            if url.path.endswith("latest_time.txt"):
+                return await route.fulfill(body=START.isoformat(), headers=CORS)
+            return await route.fulfill(json=jma_data(url.path), headers=CORS)
+        if url.hostname != "api.open-meteo.com" or url.path != "/v1/forecast":
+            errors.append(f"Unexpected URL: {url}")
+            return await route.abort()
+
+        query = parse_qs(url.query)
+        latitudes = query["latitude"][0].split(",")
+        grid = len(latitudes) > 1
+        if query.get("models") != [MODELS]:
+            errors.append(f"Wrong models: {query.get('models')}")
+        if active:
+            errors.append("Overlapping Open-Meteo requests")
+        calls.append((float(latitudes[len(latitudes)//2]), grid, time.monotonic()))
+        active += 1
+        # Keep the request in flight while concurrent UI work is dispatched.
+        await asyncio.sleep(0.08)
+        active -= 1
+        if retries:
+            retries -= 1
+            return await route.fulfill(status=429, json={"reason": "Too many concurrent requests"}, headers=CORS)
+        await route.fulfill(body=responses[grid], content_type="application/json", headers=CORS)
+
+    async def ready():
+        await expect(page.locator("#refresh")).to_be_enabled()
+        await expect(page.locator("#sources")).not_to_contain_text("取得中")
+        await expect(page.locator("#detail")).to_contain_text("5/5 モデル")
+        await expect(page.locator("#detail")).to_contain_text("21.5°")
+        assert not errors, errors
+
+    def sequence():
+        return [(lat, grid) for lat, grid, _ in calls]
+
+    await page.route("**/*", intercept)
+    await page.clock.install(time=START + timedelta(hours=10))
+    await page.goto("http://localhost" + PREFIX)
+    assert not errors, errors
+    await expect(page.locator("#favorites")).to_contain_text("21.5")
+    await ready()
+    assert sequence() == [(HACHIOJI, False), (SHINJUKU, False)], calls
+
+    # Force a 429 during refresh. Opening the forecast map must wait for the retry.
+    calls.clear()
+    retries = 1
+    await page.locator("#refresh").click()
+    await page.locator("#trackTab").click()
+    await expect(page.locator("#sources")).to_contain_text("取得中")
+    await expect(page.locator("#notice")).to_be_empty()
+    await expect(page.locator("#amount")).to_contain_text("24.0 mm", timeout=10000)
+    await ready()
+    assert sequence() == [(HACHIOJI, False), (HACHIOJI, False), (HACHIOJI, True)], calls
+    assert calls[1][2] - calls[0][2] >= 2
+    await expect(page.locator("#notice")).to_be_empty()
+    await expect(page.locator("#sources")).not_to_contain_text("失敗")
+
+    # Selecting another city from the search field starts both forecasts.
+    calls.clear()
+    await page.locator("#query").fill("立川市")
+    await page.locator("#query").press("Enter")
+    await expect(page.locator("#place")).to_have_text("立川市")
+    await expect(page.locator("#amount")).to_contain_text("24.0 mm")
+    await ready()
+    assert sequence() == [(TACHIKAWA, False), (round(TACHIKAWA, 5), True)], calls
+
+    # A timer refresh must use the same queue as interactive changes.
+    await page.locator("#pressureTab").click()
+    calls.clear()
+    await page.clock.fast_forward(16 * 60 * 1000)
+    await expect(page.locator("#timestamp")).to_contain_text("10:16")
+    await ready()
+    assert sequence() == [(TACHIKAWA, False), (HACHIOJI, False), (SHINJUKU, False)], calls
+    await page.locator('#favorites [data-city="13104"]').click()
+    await expect(page.locator("#place")).to_have_text("新宿区")
+    await ready()
+    assert len(calls) == 3, "Selecting a just-updated watchlist city should reuse its result"
+
+    async def exhaust_backoff(failures):
+        nonlocal retries
+        retries = failures
+        calls.clear()
+        for attempt in range(4):
+            async with page.expect_response(lambda r: "api.open-meteo.com" in r.url, timeout=5000) as pending:
+                if attempt == 0:
+                    await page.locator("#refresh").click()
+                else:
+                    await page.clock.fast_forward(14000)
+            response = await pending.value
+            assert response.status == (429 if attempt < failures else 200)
+            await page.wait_for_load_state("networkidle")
+            assert sequence() == [(SHINJUKU, False)] * (attempt + 1), calls
+            if attempt < 3:
+                await expect(page.locator("#notice")).to_be_empty()
+                await expect(page.locator("#sources")).to_contain_text(f"再試行 {attempt + 1}/3")
+                await expect(page.locator("#sources")).not_to_contain_text("失敗")
+        await ready()
+
+    # Exhaust retries. Keep the earlier forecast visible, then recover on the third retry.
+    await exhaust_backoff(4)
+    await expect(page.locator("#sources")).to_contain_text("HTTP 429")
+    await expect(page.locator("#sources")).to_contain_text("Too many concurrent requests")
+    await expect(page.locator("#detail")).to_contain_text("保存値")
+    await exhaust_backoff(3)
+    await expect(page.locator("#notice")).to_be_empty()
+    await expect(page.locator("#sources")).not_to_contain_text("HTTP 429")
+    await expect(page.locator("#detail")).not_to_contain_text("保存値")
+    print("PASS: one five-model request per city, serialized watchlist, refresh, search, grid and timer")
+    print("PASS: HTTP 429 backoff, recovery, terminal failure and retained forecast")
+
+
+async def main():
+    async with async_playwright() as playwright:
+        browser = await playwright.chromium.launch(executable_path=shutil.which("chromium"))
+        try:
+            page = await browser.new_page(service_workers="block", viewport={"width": 1440, "height": 900})
+            await check(page)
+        finally:
+            await browser.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

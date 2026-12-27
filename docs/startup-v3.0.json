@@ -1,0 +1,53 @@
+{
+  "utc": "2026-12-27T11:35:12.813+00:00",
+  "page": "http://127.0.0.1:35079/Weather-dashboard/",
+  "version": "v3.0",
+  "peak_open_meteo": 1,
+  "requests": [
+    {
+      "url": "https://www.jma.go.jp/bosai/warning/data/r8/130000.json",
+      "start_ms": 455.7,
+      "end_ms": 538.1,
+      "failure": "net::ERR_TUNNEL_CONNECTION_FAILED"
+    },
+    {
+      "url": "https://www.jma.go.jp/bosai/amedas/const/amedastable.json",
+      "start_ms": 456.1,
+      "end_ms": 538.5,
+      "failure": "net::ERR_TUNNEL_CONNECTION_FAILED"
+    },
+    {
+      "url": "https://www.jma.go.jp/bosai/amedas/data/latest_time.txt",
+      "start_ms": 457.4,
+      "end_ms": 538.6,
+      "failure": "net::ERR_TUNNEL_CONNECTION_FAILED"
+    },
+    {
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=35.6669&longitude=139.316&timezone=Asia%2FTokyo&models=jma_msm%2Cjma_gsm%2Cecmwf_ifs025%2Cgfs_seamless%2Cicon_seamless&wind_speed_unit=ms&past_days=1&forecast_days=8&hourly=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m%2Cwind_direction_10m%2Cprecipitation%2Cprecipitation_probability%2Cpressure_msl%2Cuv_index%2Cweather_code%2Cdew_point_2m%2Csunshine_duration&daily=sunrise%2Csunset",
+      "start_ms": 566.3,
+      "models": [
+        "jma_msm",
+        "jma_gsm",
+        "ecmwf_ifs025",
+        "gfs_seamless",
+        "icon_seamless"
+      ],
+      "end_ms": 580.3,
+      "failure": "net::ERR_TUNNEL_CONNECTION_FAILED"
+    },
+    {
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=35.6896&longitude=139.6917&timezone=Asia%2FTokyo&models=jma_msm%2Cjma_gsm%2Cecmwf_ifs025%2Cgfs_seamless%2Cicon_seamless&wind_speed_unit=ms&past_days=1&forecast_days=8&hourly=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m%2Cwind_direction_10m%2Cprecipitation%2Cprecipitation_probability%2Cpressure_msl%2Cuv_index%2Cweather_code%2Cdew_point_2m%2Csunshine_duration&daily=sunrise%2Csunset",
+      "start_ms": 626.8,
+      "models": [
+        "jma_msm",
+        "jma_gsm",
+        "ecmwf_ifs025",
+        "gfs_seamless",
+        "icon_seamless"
+      ],
+      "end_ms": 636.7,
+      "failure": "net::ERR_TUNNEL_CONNECTION_FAILED"
+    }
+  ],
+  "page_http": 200
+}

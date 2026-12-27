@@ -1,6 +1,6 @@
-import { meteo } from './meteo.js'
-import { el, fmt, request, escapeText as esc } from './shared.js'
-import { valid, hour, addHours } from './weather.js'
+import { meteo } from './meteo.js?v=3.0'
+import { el, fmt, request, escapeText as esc } from './shared.js?v=3.0'
+import { valid, hour, addHours, models, modelUrl, weightedMedian } from './weather.js?v=3.0'
 
 const side = 7,
   center = 24
@@ -15,19 +15,33 @@ export function gridURL(c, step = 25) {
     lat.push((c.lat + (3 - y) * dy).toFixed(5))
     lon.push((c.lon + (x - 3) * dx).toFixed(5))
   }
-  return (
-    'https://api.open-meteo.com/v1/forecast?' +
-    new URLSearchParams({
-      latitude: lat.join(','),
-      longitude: lon.join(','),
-      timezone: 'Asia/Tokyo',
-      forecast_days: 2,
-      models: 'jma_msm',
-      hourly: 'precipitation,rain,showers,snowfall',
-      cell_selection: 'nearest',
-    })
-  )
+  return modelUrl(lat.join(','), lon.join(','), {
+    forecast_days: 2,
+    hourly: 'precipitation,rain,showers,snowfall',
+    cell_selection: 'nearest',
+  })
 }
+
+// Derive rain within each model before weighting. Never subtract one model's
+// snowfall from another model's water-equivalent precipitation.
+function precipitationAt(p, i) {
+  const liquids = []
+  const snowfall = []
+  for (const model of models) {
+    const get = (key) => p[key + '_' + model]?.[i]
+    const rain = get('rain')
+    const showers = get('showers')
+    const total = get('precipitation')
+    const snow = get('snowfall')
+    let liquid = rain
+    if (valid(rain) && valid(showers)) liquid = rain + showers
+    else if (valid(total) && valid(snow)) liquid = Math.max(0, total - snow / 0.7)
+    liquids.push(liquid)
+    snowfall.push(snow)
+  }
+  return { rain: weightedMedian(liquids), snow: weightedMedian(snowfall) }
+}
+
 export function frames(data, start) {
   if (!Array.isArray(data) || data.length !== 49) throw Error('格子数が一致しません')
   const points = Array.from({ length: 49 })
@@ -39,19 +53,7 @@ export function frames(data, start) {
     const values = points.map((p) => {
       const i = p?.time?.indexOf(time)
       if (!(i >= 0)) return { rain: null, snow: null }
-      const get = (k) => (valid(p[k]?.[i]) ? p[k][i] : null)
-      const snow = get('snowfall'),
-        rain = get('rain'),
-        showers = get('showers'),
-        total = get('precipitation')
-      // Liquid amount includes showers. Use Open-Meteo's 0.7 cm/mm convention if needed.
-      const liquid =
-        valid(rain) && valid(showers)
-          ? rain + showers
-          : valid(total) && valid(snow)
-            ? Math.max(0, total - snow / 0.7)
-            : rain
-      return { rain: liquid, snow }
+      return precipitationAt(p, i)
     })
     return { time, values }
   })
@@ -177,7 +179,15 @@ export async function showTrack(city, cities, status, force = false, initialHour
     const cached = saved.get(cacheKey)
     const use = !force && cached?.start === start
     ;[data, coast] = await Promise.all([
-      use ? cached.data : meteo(url, (d) => frames(d, start)),
+      use
+        ? cached.data
+        : meteo(
+            url,
+            (d) => frames(d, start),
+            (n, limit) => {
+              if (ticket === version) status('取得中 ・ 再試行 ' + n + '/' + limit)
+            },
+          ),
       request(new URL('./coast.json', location.href).href, (d) => d),
     ])
     saved.set(cacheKey, { data, start })
@@ -197,7 +207,7 @@ export async function showTrack(city, cities, status, force = false, initialHour
  <div class="mapCols"><div><div id="mapBox"></div><div id="scale"></div><div class="pathbar"><button id="play">▶ 再生</button><input type="range" id="slider" aria-label="何時間先" min="0" max="24" value="0"><span>+24h</span></div></div>
  <div id="amount"></div></div>
  <p>北が上 ・ 1マス約${step} km ・ 黄色は選択地点。地図のマスをタップすると予報地点を変更できます。濃い色ほど多く、斜線は欠測です。</p>
- <p>JMA MSM（Open-Meteo）による推定。矢印は1時間ごとの降水域の重心移動で、過去の区間は薄く表示します。実際の雲の追跡やレーダー観測ではありません。範囲外・発生消滅・分裂時などは追跡できない場合があります。降雪量は積雪の深さと異なります。</p>`
+ <p>Open-Meteo の5モデルのうち取得できた値を合成し、MSM は2倍の重みで計算します。矢印は1時間ごとの降水域の重心移動の推定で、過去の区間は薄く表示します。観測画像を確認するには「雨雲レーダー」を開いてください。範囲外・発生消滅・分裂時などは追跡できない場合があります。降雪量は積雪の深さと異なります。</p>`
   function paint() {
     el('slider').value = h
     el('rain').classList.toggle('on', k === 0)

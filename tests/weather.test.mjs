@@ -114,7 +114,10 @@ test('雨雪は49格子、現在から24時間先まで。欠測の時刻を雨�
   const u = new URL(gridURL(city)),
     start = '2026-03-01T21:00'
   assert.equal(u.searchParams.get('latitude').split(',').length, 49)
-  const a = frames(Array(49).fill({ hourly: { time: [start], precipitation: [2], snowfall: [0.7] } }), start)
+  const a = frames(
+    Array(49).fill({ hourly: { time: [start], precipitation_jma_msm: [2], snowfall_jma_msm: [0.7] } }),
+    start,
+  )
   assert.equal(a.length, 25)
   assert.equal(a.at(-1).time, '2026-03-02T21:00')
   assert.equal(a[0].values[24].rain, 1)

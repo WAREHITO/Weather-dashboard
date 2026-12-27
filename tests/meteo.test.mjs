@@ -53,13 +53,13 @@ test('同一URLを共有し、再試行待ちも含めて地点・24h取得を�
     events.push(url)
     await new Promise((resolve) => setImmediate(resolve))
     active--
-    if (++requests <= 2) throw Object.assign(Error('Too many concurrent requests'), { status: 429 })
+    if (++requests <= 3) throw Object.assign(Error('Too many concurrent requests'), { status: 429 })
     return url
   }
   const get = createMeteoQueue(send, async (ms) => events.push(Math.floor(ms / 1000)))
   const result = await Promise.all(['A', 'B', 'A', '24h'].map((u) => get(u, (x) => x)))
   assert.deepEqual(result, ['A', 'B', 'A', '24h'])
-  assert.deepEqual(events, ['A', 2, 'A', 5, 'A', 'B', '24h'])
+  assert.deepEqual(events, ['A', 2, 'A', 5, 'A', 10, 'A', 'B', '24h'])
 })
 test('429が解消しない場合のみ最終エラーを伝え、次の地点を取得する', async (t) => {
   let count = 0
@@ -74,8 +74,8 @@ test('429が解消しない場合のみ最終エラーを伝え、次の地点�
   const get = createMeteoQueue(request, async (ms) => assert.ok(ms >= 7000))
   const fail = get('A', (x) => x),
     next = get('B', (x) => x)
-  await assert.rejects(fail, /A ｜ HTTP 429 ｜ Too many concurrent requests 3/)
-  assert.equal(count, 3)
+  await assert.rejects(fail, /A ｜ HTTP 429 ｜ Too many concurrent requests 4/)
+  assert.equal(count, 4)
   assert.deepEqual(await next, { ok: true })
 })
 test('Retry-After は秒とHTTP日時を尊重。429以外のエラーを再試行しない', async () => {

@@ -8,13 +8,15 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./pressure.css" />
-    <link rel="stylesheet" href="./radar.css" />
+    <link rel="stylesheet" href="./style.css?v=3.0" />
+    <link rel="stylesheet" href="./pressure.css?v=3.0" />
+    <link rel="stylesheet" href="./radar.css?v=3.0" />
   </head>
   <body>
     <header>
-      <a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt="" />そらチャート</a>
+      <a class="brand" href="./"
+        ><img src="./icon.svg" width="34" height="34" alt="" />そらチャート<small id="version"></small
+      ></a>
       <div class="search">
         <label
           ><i data-icon="search"></i
@@ -107,6 +109,6 @@
       </aside>
     </div>
     <noscript>このアプリには JavaScript が必要です。</noscript>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js?v=3.0"></script>
   </body>
 </html>

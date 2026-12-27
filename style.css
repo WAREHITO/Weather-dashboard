@@ -168,6 +168,12 @@ header {
   margin-right: 12px;
   white-space: nowrap;
 }
+#version {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #a9bddc;
+}
 .brand:hover {
   text-decoration: none;
 }
@@ -917,6 +923,8 @@ footer {
     width: 100%;
   }
   .brand {
+    flex-direction: column;
+    line-height: 1.1;
     font-size: 0;
     gap: 0;
   }

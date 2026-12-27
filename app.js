@@ -1,7 +1,7 @@
-import { showRadar, stopRadar } from './radar-view.js'
-import { meteo } from './meteo.js'
-import { applyPressure } from './pressure.js'
-import { el, fmt, signed, tone, escapeText as esc, request, dateLabel } from './shared.js'
+import { showRadar, stopRadar } from './radar-view.js?v=3.0'
+import { meteo } from './meteo.js?v=3.0'
+import { applyPressure } from './pressure.js?v=3.0'
+import { el, fmt, signed, tone, escapeText as esc, request, dateLabel } from './shared.js?v=3.0'
 import {
   names,
   jst,
@@ -18,10 +18,10 @@ import {
   laundry,
   clothes,
   discomfort,
-} from './weather.js'
-import { chart, week } from './chart.js'
-import { icon, weather } from './icons.js'
-import { showTrack, stopTrack } from './track.js'
+} from './weather.js?v=3.0'
+import { chart, week } from './chart.js?v=3.0'
+import { icon, weather } from './icons.js?v=3.0'
+import { showTrack, stopTrack } from './track.js?v=3.0'
 
 const store = {
   get(k, def = null) {
@@ -205,7 +205,11 @@ function loadForecast(c, force = false) {
   for (const label of names) sources.get(id)?.delete(label)
   const group = 'Open-Meteo ・ 5モデル'
   status(id, group, '取得中')
-  const job = meteo(forecastUrl(c), (data) => parseForecast(data, now()))
+  const job = meteo(
+    forecastUrl(c),
+    (data) => parseForecast(data, now()),
+    (n, limit) => status(id, group, '取得中 ・ 再試行 ' + n + '/' + limit),
+  )
     .then(({ forecast, states }) => {
       save(id, forecast)
       sources.get(id).delete(group)
@@ -340,7 +344,7 @@ function select(c, force = false) {
 }
 function showLayer(force = false) {
   const id = city.id
-  if (panel === 'track') showTrack(city, cities, (s, e) => status(id, '雨雪経路・MSM', s, e), force)
+  if (panel === 'track') showTrack(city, cities, (s, e) => status(id, '雨雪経路・5モデル', s, e), force)
   if (panel === 'radar') showRadar(city, cities, (s, e) => status(id, '気象庁 雨雲レーダー', s, e))
 }
 function tab(next) {
@@ -492,6 +496,30 @@ async function init() {
   setInterval(tick, 60000)
   document.addEventListener('visibilitychange', tick)
 }
+async function registerUpdates() {
+  if (!('serviceWorker' in navigator)) return
+  try {
+    const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    const notify = () => {
+      if (registration.active) message('新版を確認しました。準備ができ次第、自動で切り替えます。')
+    }
+    registration.addEventListener('updatefound', notify)
+    if (registration.installing) notify()
+    // Existing tabs must discover deployments even if the user never navigates.
+    const check = () => {
+      if (!document.hidden && navigator.onLine && !registration.installing)
+        registration.update().catch(() => message('アプリの更新確認に失敗しました。自動で再確認します。'))
+    }
+    setInterval(check, 5 * 60000)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('online', check)
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) check()
+    })
+  } catch (e) {
+    message('オフライン保存失敗 ・ ' + e.message)
+  }
+}
+el('version').textContent = 'v' + new URL(import.meta.url).searchParams.get('v')
+registerUpdates()
 init()
-if ('serviceWorker' in navigator)
-  navigator.serviceWorker.register('./sw.js').catch((e) => message('オフライン保存失敗 ・ ' + e.message))

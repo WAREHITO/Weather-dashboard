@@ -1,0 +1,280 @@
+#pollen {
+  --edge: 16px;
+}
+#pollen .kitten {
+  width: 42px;
+  height: 42px;
+}
+#pollen h2 {
+  padding-block: 9px;
+}
+#pollen h3 {
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+#pollen p {
+  font-size: 13px;
+  line-height: 1.65;
+}
+#pollen p a {
+  white-space: nowrap;
+}
+.pollenNow,
+.pollenHeading,
+.pollenStepper,
+#pollenValue,
+.species,
+.pollenMonths {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pollenNow {
+  padding: 16px var(--edge) 0;
+  font-weight: 600;
+}
+.pollenNow b {
+  color: #ffcd78;
+}
+#pastPollen {
+  border-block: 1px solid var(--grid);
+  padding: 16px var(--edge) 10px;
+  overflow-wrap: anywhere;
+}
+.pollenHeading {
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+.pollenHeading span {
+  color: #adbbcf;
+  font-size: 13px;
+}
+#pollenPlace {
+  width: 100%;
+  padding: 8px 12px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 16px;
+  border: 1px solid #37445c;
+  border-radius: 8px;
+  background: #1b2231;
+}
+.species {
+  gap: 4px;
+  padding: 3px;
+  background: #0c1019;
+  border-radius: 9px;
+  margin-block: 12px 6px;
+}
+.species button {
+  width: 50%;
+  height: 40px;
+  font-weight: 600;
+}
+.species button[aria-pressed='true'] {
+  background: #233961;
+  color: #91bcff;
+}
+#pollenValue {
+  min-height: 90px;
+  margin-bottom: 8px;
+}
+#pollenValue .kitten {
+  width: 68px;
+  height: 68px;
+}
+#pollenValue div {
+  flex: 1;
+}
+#pollenValue b {
+  display: block;
+  margin-top: 3px;
+  font-size: 20px;
+}
+#pollenValue strong {
+  font-size: 23px;
+  text-align: right;
+}
+#pollenValue strong small {
+  display: block;
+  font-weight: 400;
+}
+#pollenPlot {
+  height: 100px;
+  display: flex;
+  align-items: end;
+  position: relative;
+  background: repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 25%);
+  cursor: crosshair;
+}
+#pollenPlot i {
+  flex: 1;
+  min-height: 2px;
+}
+#pollenPlot .gap {
+  height: 100%;
+  background: repeating-linear-gradient(130deg, #343c51 0 2px, transparent 2px 6px);
+}
+#pollenCursor {
+  position: absolute;
+  inset-block: 0;
+  border-left: 2px solid white;
+  box-shadow: 0 0 4px #0b1223;
+}
+.pollenMonths {
+  color: var(--muted);
+  font-size: 12px;
+  gap: 0;
+  margin-block: 6px;
+}
+.pollenMonths span {
+  flex: 1;
+  text-align: center;
+}
+.pollenStepper button {
+  background: #232b3d;
+  min-width: 42px;
+  min-height: 44px;
+  font-size: 23px;
+}
+.pollenStepper button:last-child {
+  font-size: 13px;
+  color: #99c4ff;
+}
+.pollenStepper input {
+  flex: 1;
+  height: 44px;
+  accent-color: #518fff;
+}
+#pastPollen p {
+  padding: 9px 0 4px;
+  font-size: 12px;
+}
+.pollenRanks {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding-inline: 8px;
+  gap: 2px;
+}
+.pollenRanks div {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  padding-block: 6px;
+}
+.pollenRanks small {
+  font-size: 11px;
+  color: #bbc5d8;
+}
+#pollen .pollenRanks .kitten {
+  width: min(90%, 62px);
+  height: auto;
+}
+@media (max-width: 380px) {
+  #pollen {
+    --edge: 12px;
+  }
+  .pollenRanks div {
+    font-size: 11px;
+  }
+  .pollenRanks small {
+    font-size: 10px;
+    letter-spacing: -0.045em;
+  }
+  #pollenValue .kitten {
+    width: 52px;
+  }
+  #pollenValue strong {
+    font-size: 20px;
+  }
+  #pollenValue small {
+    font-size: 11px;
+  }
+}
+#pastPollen #pollenGuide {
+  margin: 0 calc(-1 * var(--edge)) 12px;
+}
+#pollenGuide h3 {
+  padding-top: 4px;
+}
+#pastPollen #pollenGuide p {
+  margin-inline: var(--edge);
+}
+.pollenRanks div {
+  border-radius: 8px;
+}
+.pollenRanks .rankActive {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (max-width: 950px) {
+  #pollen .pollenRanks .kitten {
+    max-width: 48px;
+  }
+  #pollen h2 {
+    padding-block: 5px;
+  }
+  #pollen h3 {
+    font-size: 13px;
+  }
+  #pollenGuide h3 small {
+    font-size: 11px;
+  }
+  .pollenNow {
+    padding-top: 10px;
+  }
+  #pollen p {
+    padding-block: 6px;
+  }
+  #pastPollen {
+    padding-top: 12px;
+  }
+}
+.pollenOut {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0 var(--edge) 4px;
+  overflow-wrap: anywhere;
+}
+.pollenOut a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+.pollenOut small {
+  font-size: 12px;
+}
+#pollenCalc {
+  padding: 0 var(--edge) 10px;
+  font-size: 14px;
+}
+#pollenCalc summary {
+  cursor: pointer;
+  line-height: 48px;
+  color: #98bcfa;
+}
+#pollenCalc p {
+  padding-inline: 0;
+}
+#pollenCount {
+  max-width: 130px;
+  background: #1d2535;
+  font-size: 16px;
+  margin: 0 6px;
+  padding: 10px;
+  border-radius: 6px;
+  min-height: 44px;
+}
+#personalRank {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  vertical-align: middle;
+}

@@ -1,8 +1,10 @@
-const release = '3.0'
+const release = '3.1'
 const version = 'sora-v' + release
 const scope = self.registration.scope
 const entry = new URL('./?v=' + release, scope).href
 const staticFiles = [
+  'pollen-2026.json',
+  'pollen-links.json',
   'basemap.json',
   'cities.json',
   'coast.json',
@@ -12,6 +14,9 @@ const staticFiles = [
   'icon-512.png',
 ]
 const code = [
+  'mobile.css',
+  'pollen.js',
+  'pollen.css',
   'style.css',
   'pressure.css',
   'radar.css',

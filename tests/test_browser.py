@@ -174,6 +174,33 @@ async def check(page):
     await expect(page.locator("#notice")).to_be_empty()
     await expect(page.locator("#sources")).not_to_contain_text("HTTP 429")
     await expect(page.locator("#detail")).not_to_contain_text("保存値")
+    # A phone can switch views and inspect the archive without polling a new forecast.
+    before = len(calls)
+    for width in (320, 390, 430):
+        await page.set_viewport_size({"width": width, "height": 844})
+        await page.locator('#dock [data-page="pollen"]').click()
+        await expect(page.locator("#pollen")).to_be_visible()
+        await expect(page.locator("#localPollen")).to_have_attribute(
+            "href", "https://weathernews.jp/pollen/tokyo/13104/"
+        )
+        await expect(page.locator(".pollenRanks .kitten")).to_have_count(5)
+        await page.locator("#cedar").click()
+        await expect(page.locator("#pollenValue")).to_contain_text("323.5")
+        await page.locator("#cypress").click()
+        await expect(page.locator("#pollenValue")).to_contain_text("495.1")
+        await page.locator("#pollenDay").press("Home")
+        await expect(page.locator("#pollenValue")).to_contain_text("記録なし")
+        await page.locator("#peakPollen").click()
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        await page.locator('#dock [data-page="weekly"]').click()
+        await expect(page.locator("#weekly")).to_be_visible()
+        await page.locator('#dock [data-page="pressure"]').click()
+        await expect(page.locator("#forecast")).to_be_visible()
+        await page.locator("#tomorrow").click()
+        await page.locator("#nowButton").click()
+        await expect(page.locator("#today")).to_have_class("on")
+    assert len(calls) == before and not errors, errors
+    print("PASS: phone tabs, dated pollen reports, source links, missing samples and return to current time")
     print("PASS: one five-model request per city, serialized watchlist, refresh, search, grid and timer")
     print("PASS: HTTP 429 backoff, recovery, terminal failure and retained forecast")
 

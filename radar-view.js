@@ -1,5 +1,5 @@
-import { el, request } from './shared.js?v=3.0'
-import { icon } from './icons.js?v=3.0'
+import { el, request } from './shared.js?v=3.1'
+import { icon } from './icons.js?v=3.1'
 import {
   catalogs,
   parseTimes,
@@ -11,7 +11,7 @@ import {
   project,
   viewport,
   palette,
-} from './radar.js?v=3.0'
+} from './radar.js?v=3.1'
 
 const markup = `
 <div class="radarMap">

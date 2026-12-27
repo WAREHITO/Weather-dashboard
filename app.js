@@ -1,7 +1,8 @@
-import { showRadar, stopRadar } from './radar-view.js?v=3.0'
-import { meteo } from './meteo.js?v=3.0'
-import { applyPressure } from './pressure.js?v=3.0'
-import { el, fmt, signed, tone, escapeText as esc, request, dateLabel } from './shared.js?v=3.0'
+import { initPollen } from './pollen.js?v=3.1'
+import { showRadar, stopRadar } from './radar-view.js?v=3.1'
+import { meteo } from './meteo.js?v=3.1'
+import { applyPressure } from './pressure.js?v=3.1'
+import { el, fmt, signed, tone, escapeText as esc, request, dateLabel } from './shared.js?v=3.1'
 import {
   names,
   jst,
@@ -18,10 +19,10 @@ import {
   laundry,
   clothes,
   discomfort,
-} from './weather.js?v=3.0'
-import { chart, week } from './chart.js?v=3.0'
-import { icon, weather } from './icons.js?v=3.0'
-import { showTrack, stopTrack } from './track.js?v=3.0'
+} from './weather.js?v=3.1'
+import { chart, week } from './chart.js?v=3.1'
+import { icon, weather } from './icons.js?v=3.1'
+import { showTrack, stopTrack } from './track.js?v=3.1'
 
 const store = {
   get(k, def = null) {
@@ -39,6 +40,7 @@ const store = {
     }
   },
 }
+let showPollen
 let timer
 function message(text) {
   el('message').textContent = text
@@ -333,7 +335,8 @@ function select(c, force = false) {
   city = c
   store.set('selected', city.id)
   token++
-  el('watch').classList.remove('open')
+  closeWatch()
+  showPollen?.(c)
   el('scroll').dataset.date = ''
   render()
   loadForecast(c, force)
@@ -348,7 +351,17 @@ function showLayer(force = false) {
   if (panel === 'radar') showRadar(city, cities, (s, e) => status(id, '気象庁 雨雲レーダー', s, e))
 }
 function tab(next) {
-  if (next === panel) return
+  const previous = document.body.dataset.view
+  document.body.dataset.view = next === 'track' ? 'radar' : next
+  closeWatch()
+  if (['weekly', 'pollen'].includes(next)) next = 'pressure'
+  if (next === panel) {
+    if (previous !== document.body.dataset.view) {
+      el('scroll').dataset.date = ''
+      render()
+    }
+    return
+  }
   stopTrack()
   stopRadar()
   panel = next
@@ -390,7 +403,54 @@ function choose(id) {
   select(byId(id))
   window.scrollTo(0, 0)
 }
+function updateDock() {
+  const view = el('watch').classList.contains('open') ? 'watch' : document.body.dataset.view
+  for (const item of el('dock').children) {
+    if (item.dataset.page === view) item.setAttribute('aria-current', 'page')
+    else item.removeAttribute('aria-current')
+  }
+}
+function closeWatch() {
+  el('watch').classList.remove('open')
+  updateDock()
+}
 function setup() {
+  el('dock').onclick = (e) => {
+    const view = e.target.closest('button')?.dataset.page
+    if (!view) return
+    el('results').hidden = true
+    if (view === 'watch') {
+      el('watch').classList.toggle('open')
+      el('watch').scrollTop = 0
+      updateDock()
+      return
+    }
+    tab(view)
+    window.scrollTo(0, 0)
+  }
+  el('nowButton').onclick = () => {
+    el('scroll').dataset.date = ''
+    el('today').click()
+  }
+  const compact = matchMedia('(max-width: 950px)')
+  compact.addEventListener('change', () => {
+    closeWatch()
+    document.body.classList.remove('wide')
+    tab(panel)
+  })
+  let lastWidth = window.innerWidth
+  window.addEventListener('resize', () => {
+    if (lastWidth === window.innerWidth) return
+    lastWidth = window.innerWidth
+    if (panel === 'pressure' && document.body.dataset.view === 'pressure' && el('grid').clientWidth) {
+      el('scroll').dataset.date = ''
+      render()
+    }
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeWatch()
+  })
+
   document.querySelectorAll('[data-icon]').forEach((n) => (n.innerHTML = icon(n.dataset.icon)))
   el('query').oninput = el('query').onfocus = search
   el('query').onkeydown = (e) => {
@@ -413,7 +473,7 @@ function setup() {
     message(favs.includes(city.id) ? 'ウォッチリストに追加しました' : 'ウォッチリストから外しました')
   }
   el('add').onclick = () => {
-    el('watch').classList.remove('open')
+    closeWatch()
     el('query').focus()
     search()
   }
@@ -421,7 +481,7 @@ function setup() {
     if (matchMedia('(max-width: 950px)').matches) el('watch').classList.toggle('open')
     else document.body.classList.toggle('hideWatch')
   }
-  el('close').onclick = () => el('watch').classList.remove('open')
+  el('close').onclick = closeWatch
   el('refresh').onclick = () => select(city, true)
   el('geo').onclick = () => {
     if (!navigator.geolocation) return message('このブラウザでは現在地を利用できません')
@@ -478,6 +538,10 @@ async function init() {
     return
   }
   setup()
+  initPollen(cities).then((show) => {
+    showPollen = show
+    showPollen?.(city)
+  })
   select(byId(store.get('selected')) || byId('13201'))
   refreshList()
   let last = Date.now()

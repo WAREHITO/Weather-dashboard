@@ -1,0 +1,434 @@
+#dock,
+#nowButton {
+  display: none;
+}
+@media (max-width: 950px) {
+  :root {
+    --bg: #080b12;
+    --panel: #10141e;
+    --grid: #222a39;
+    --text: #edf1fa;
+    --muted: #abb7cc;
+    --label: 72px;
+    --dock: calc(61px + env(safe-area-inset-bottom));
+    --top: calc(55px + env(safe-area-inset-top));
+    scroll-padding-top: var(--top);
+    scroll-padding-bottom: var(--dock);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    padding: 0 env(safe-area-inset-right) var(--dock) env(safe-area-inset-left);
+  }
+  body:has(#watch.open) {
+    overflow: hidden;
+  }
+  header {
+    height: var(--top);
+    padding: env(safe-area-inset-top) 8px 0 12px;
+    gap: 4px;
+    border-bottom: 1px solid var(--grid);
+    background: #10141efa;
+  }
+  header .space,
+  #geo span,
+  #watchButton {
+    display: none;
+  }
+  header .brand {
+    font-size: 0;
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.1;
+    margin-right: 6px;
+  }
+  header .brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .search {
+    flex: 1;
+    min-width: 0;
+  }
+  .search i {
+    display: flex;
+  }
+  .search label {
+    padding: 7px 10px;
+    gap: 6px;
+    background: #1d2432;
+    border-radius: 10px;
+    min-height: 40px;
+  }
+  .search input {
+    font-size: 16px;
+    min-width: 0;
+    flex: 1;
+  }
+  .search input::placeholder {
+    font-size: 14px;
+  }
+  #results {
+    position: fixed;
+    inset: var(--top) 0 auto;
+    width: 100%;
+    max-height: 50dvh;
+    border-radius: 0 0 12px 12px;
+  }
+  #results button {
+    min-height: 48px;
+    font-size: 15px;
+  }
+  header button,
+  #star,
+  #add,
+  #close {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  #message {
+    top: calc(var(--top) + 6px);
+  }
+  #dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    position: fixed;
+    top: auto;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 21;
+    height: var(--dock);
+    border-top: 1px solid #2a3141;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: #10141e;
+    overflow: hidden;
+  }
+  #dock button {
+    position: relative;
+    flex-direction: column;
+    min-height: 60px;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 550;
+    color: #aab5c9;
+    padding: 5px 0 3px;
+    border-radius: 0;
+  }
+  #dock svg {
+    width: 23px;
+    height: 23px;
+  }
+  #dock [aria-current] {
+    color: #73a6ff;
+  }
+  #dock [aria-current]::before {
+    content: '';
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    width: 36px;
+    background: #437fff;
+    position: absolute;
+    top: 0;
+  }
+  #watch.open {
+    inset: var(--top) 0 var(--dock);
+    width: 100%;
+    height: auto;
+    overscroll-behavior: contain;
+  }
+  #watch.open h2 {
+    font-size: 16px;
+    padding: 6px 12px;
+  }
+  .watchrow {
+    font-size: 14px;
+    min-height: 52px;
+  }
+  .watchrow.caption {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  #main {
+    display: flex;
+    flex-direction: column;
+  }
+  .location {
+    padding: 4px 14px 0;
+    gap: 4px;
+  }
+  #place {
+    font-size: 21px;
+    letter-spacing: 0.01em;
+  }
+  #region,
+  #date {
+    font-size: 13px;
+  }
+  #star {
+    margin: 0 -4px;
+  }
+  #mini {
+    font-size: 14px;
+    margin: 0 14px 10px;
+    color: #cdd8ee;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  #mini b {
+    font-size: 18px;
+  }
+  #mini small {
+    font-size: 11px;
+    text-align: right;
+    max-width: 69px;
+  }
+  .toolbar {
+    order: 1;
+    padding: 0 10px;
+    gap: 6px;
+    border-block: 1px solid var(--grid);
+    min-height: 45px;
+  }
+  #forecast,
+  #radar,
+  #track {
+    order: 2;
+  }
+  #dateTabs {
+    border: 0;
+    padding: 0;
+    gap: 0;
+    order: -1;
+  }
+  .toolbar button {
+    font-size: 14px;
+    min-height: 44px;
+    min-width: 48px;
+    padding: 6px 10px;
+    border-radius: 0;
+  }
+  .toolbar button.on {
+    background: transparent;
+    color: #82b1ff;
+    box-shadow: inset 0 -2px #5087ff;
+  }
+  .toolbar .tabs:first-child,
+  #pressureTab {
+    display: none;
+  }
+  #nowButton {
+    display: flex;
+    color: #b8c9e3;
+    gap: 4px;
+  }
+  #nowButton i {
+    display: flex;
+  }
+  #nowButton svg {
+    width: 16px;
+    height: 16px;
+  }
+  #expand {
+    width: 44px;
+    min-width: 44px;
+    display: flex;
+  }
+  [data-view='radar'] .toolbar .tabs:first-child {
+    display: flex;
+  }
+  [data-view='radar'] #nowButton,
+  [data-view='radar'] #expand {
+    display: none;
+  }
+  #weekly,
+  #pollen {
+    display: none;
+  }
+  [data-view='weekly'] #weekly,
+  [data-view='pollen'] #pollen {
+    display: block;
+  }
+  :is([data-view='weekly'], [data-view='pollen']) :is(.toolbar, #forecast, #life, #watch:not(.open)),
+  [data-view='pollen'] #mini,
+  [data-view='pollen'] #date {
+    display: none;
+  }
+  #quote {
+    min-height: 48px;
+    margin: 0 14px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  #quote strong {
+    font-size: 31px;
+    letter-spacing: -0.02em;
+    font-weight: 600;
+  }
+  #quote span:not(.space) {
+    margin-left: 2px;
+    font-size: 13px;
+  }
+  #quote small {
+    font-size: 13px;
+  }
+  #key {
+    padding: 0 12px 8px;
+  }
+  #key .pressureSummary {
+    min-height: 47px;
+    width: 100%;
+    font-size: 13px;
+    line-height: 1.38;
+  }
+  #key .charm {
+    width: 33px;
+    height: 36px;
+  }
+  #key b {
+    font-size: 14px;
+  }
+  #grid {
+    min-width: 100%;
+  }
+  .area {
+    overflow: hidden;
+  }
+  .axis span,
+  .axis strong {
+    font-size: 12px;
+    padding: 3px 5px;
+    right: 4px;
+  }
+  .label {
+    padding: 0 5px;
+    font-size: 12px;
+    letter-spacing: -0.04em;
+  }
+  .cell {
+    font-size: 14px;
+    min-height: 39px;
+  }
+  .row:nth-child(10) .cell {
+    font-size: 12px;
+  }
+  .hourCharm b {
+    font-size: 12px;
+  }
+  .hourCharm .charm {
+    width: 26px;
+    height: 29px;
+  }
+  .bands .cell {
+    min-height: 53px;
+  }
+  .times .cell {
+    font-weight: 550;
+    font-size: 13px;
+  }
+  .pressureGuide summary {
+    font-size: 13px;
+    line-height: 42px;
+  }
+  #readout {
+    font-size: 12px;
+    gap: 4px;
+    padding: 4px 14px 12px;
+  }
+  .week > div {
+    font-size: 14px;
+    padding-block: 12px;
+    row-gap: 8px;
+  }
+  .week .pressureSummary {
+    font-size: 13px;
+    min-height: 42px;
+  }
+  .week small {
+    font-size: 12px;
+  }
+  .week {
+    padding: 0 12px 10px;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 0;
+  }
+  #life dl {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  #life dl div {
+    display: flex;
+  }
+  .radarButtons button,
+  .radarTools button,
+  #rNow,
+  .pathbar button,
+  .amounts button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #track .pathbar {
+    flex-wrap: wrap;
+  }
+  #track .pathbar button {
+    padding-inline: 7px;
+  }
+  #track #slider {
+    min-width: 66px;
+    min-height: 44px;
+  }
+  .source {
+    font-size: 14px;
+  }
+  #sources h2 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  :root {
+    --label: 66px;
+  }
+  .label {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  #place {
+    font-size: 18px;
+  }
+  #quote strong {
+    font-size: 26px;
+  }
+  #quote small,
+  #quote span:not(.space) {
+    font-size: 12px;
+  }
+  #mini {
+    margin-inline: 10px;
+    font-size: 13px;
+  }
+  #key .pressureSummary {
+    font-size: 12px;
+  }
+  #key b {
+    font-size: 13px;
+  }
+  .week > div {
+    font-size: 13px;
+  }
+  .week .pressureSummary {
+    font-size: 12px;
+  }
+  .week small {
+    font-size: 11px;
+  }
+  .search label {
+    padding-inline: 7px;
+  }
+  #dock button {
+    font-size: 11px;
+  }
+}

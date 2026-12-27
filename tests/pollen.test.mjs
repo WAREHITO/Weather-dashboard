@@ -1,0 +1,35 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { ranks, pollenRank, kitten, peakDay } from '../pollen.js'
+
+test('学会基準の境界値、欠測、5つの表情を確認', () => {
+  assert.deepEqual(
+    ranks.map((r) => r[1]),
+    ['少ない', 'やや多い', '多い', '非常に多い', '極めて多い'],
+  )
+  assert.deepEqual(
+    [0, 9.99, 10, 29.99, 30, 49.99, 50, 99.99, 100, 201].map(pollenRank),
+    [0, 0, 1, 1, 2, 2, 3, 3, 4, 4],
+  )
+  for (const invalid of [null, undefined, -1, NaN, Infinity, '0']) assert.equal(pollenRank(invalid), null)
+  assert.equal(new Set(ranks.map((_, i) => kitten(i))).size, 5)
+  assert.equal(peakDay([null, null]), -1)
+  assert.equal(peakDay([null, 0, 0]), 1)
+})
+test('環境省による28観測地点、千代田区の実測値と飛散総数', () => {
+  const data = JSON.parse(readFileSync(new URL('../pollen-2026.json', import.meta.url)))
+  assert.equal(new Set(data.map((r) => r.id)).size, 28)
+  for (const r of data)
+    for (const values of [r.cedar, r.cypress]) {
+      assert.equal(values.length, 151)
+      assert.ok(values.every((v) => v === null || pollenRank(v) !== null))
+    }
+  const { cedar, cypress } = data.find((r) => r.id === '13101')
+  assert.equal(peakDay(cedar), 77)
+  assert.equal(cedar[77], 323.5)
+  assert.equal(cypress[86], 495.1)
+  assert.equal(cedar[0], null)
+  assert.equal(cedar.reduce((n, v) => n + (v ?? 0), 0).toFixed(1), '3513.9')
+  assert.equal(cypress.reduce((n, v) => n + (v ?? 0), 0).toFixed(1), '1776.2')
+})

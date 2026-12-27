@@ -3,16 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="format-detection" content="telephone=no" />
     <meta name="theme-color" content="#131722" />
     <title>そらチャート | 気圧・天気・雨雪予測</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <link rel="stylesheet" href="./style.css?v=3.0" />
-    <link rel="stylesheet" href="./pressure.css?v=3.0" />
-    <link rel="stylesheet" href="./radar.css?v=3.0" />
+    <link rel="stylesheet" href="./style.css?v=3.1" />
+    <link rel="stylesheet" href="./pressure.css?v=3.1" />
+    <link rel="stylesheet" href="./radar.css?v=3.1" />
+    <link rel="stylesheet" href="./pollen.css?v=3.1" />
+    <link rel="stylesheet" href="./mobile.css?v=3.1" />
   </head>
-  <body>
+  <body data-view="pressure">
     <header>
       <a class="brand" href="./"
         ><img src="./icon.svg" width="34" height="34" alt="" />そらチャート<small id="version"></small
@@ -46,6 +49,7 @@
         <a href="#track" aria-label="雨雪の24時間予測" title="雨雪の24時間予測" data-icon="drop"></a>
         <a href="#hourly" aria-label="時間別" title="時間別" data-icon="clock"></a>
         <a href="#weekly" aria-label="週間予報" title="週間予報" data-icon="calendar"></a>
+        <a href="#pollen" aria-label="花粉飛散情報" title="花粉飛散情報" data-icon="pollen"></a>
         <a href="#life" aria-label="生活指数" title="生活指数" data-icon="sun"></a>
         <a href="#sources" aria-label="取得状況" title="取得状況" data-icon="info"></a>
       </nav>
@@ -61,6 +65,7 @@
             <div id="dateTabs" class="tabs">
               <button class="on" id="today">今日</button><button id="tomorrow">明日</button>
             </div>
+            <button id="nowButton" aria-label="現在の時刻に戻る"><i data-icon="clock"></i>現在</button>
             <button id="expand" aria-label="チャートの拡大・縮小" title="チャートの拡大・縮小">
               <i data-icon="expand"></i>
             </button>
@@ -83,6 +88,7 @@
           <div id="track" hidden></div>
         </section>
         <section id="weekly"></section>
+        <section id="pollen"></section>
         <section id="life"></section>
         <section id="sources"></section>
         <footer>
@@ -108,7 +114,14 @@
         <section id="warning"></section>
       </aside>
     </div>
+    <nav id="dock" aria-label="メインメニュー">
+      <button data-page="watch"><i data-icon="list"></i>ウォッチ</button>
+      <button data-page="pressure" aria-current="page"><i data-icon="market"></i>チャート</button>
+      <button data-page="radar"><i data-icon="cloud"></i>雨雲</button>
+      <button data-page="weekly"><i data-icon="calendar"></i>週間</button>
+      <button data-page="pollen"><i data-icon="pollen"></i>花粉</button>
+    </nav>
     <noscript>このアプリには JavaScript が必要です。</noscript>
-    <script type="module" src="./app.js?v=3.0"></script>
+    <script type="module" src="./app.js?v=3.1"></script>
   </body>
 </html>

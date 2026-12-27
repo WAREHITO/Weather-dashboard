@@ -339,3 +339,40 @@
 #wxPlot {
   touch-action: pan-y;
 }
+#pollen:has(#wxLive[hidden]) h2 .kitten {
+  display: none;
+}
+#wxGate {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(28px, 6vh, 60px) 12px;
+  gap: 8px;
+}
+.lockedCat {
+  width: 92px;
+  margin-bottom: 10px;
+}
+#gateLabel {
+  font-size: 18px;
+  font-weight: 600;
+}
+#unlockDate {
+  color: #bcd1f6;
+  font-size: clamp(14px, 4vw, 16px);
+  line-height: 1.6;
+}
+#unlockDate:empty {
+  display: none;
+}
+#pollenArchive summary {
+  cursor: pointer;
+  color: #c5d5ef;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 15px var(--edge);
+  border-top: 1px solid var(--grid);
+}
+#pollenValue small:first-child {
+  color: #c7d6eb;
+}

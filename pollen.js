@@ -1,7 +1,7 @@
-import { cat } from './kittens.js?v=3.3'
-import { hourlyPanel } from './pollen-hourly.js?v=3.3'
-import { nearest, valid } from './weather.js?v=3.3'
-import { el, request, logFailure, failureReason } from './shared.js?v=3.3'
+import { cat, lockedCat } from './kittens.js?v=3.4'
+import { hourlyPanel } from './pollen-hourly.js?v=3.4'
+import { nearest, valid } from './weather.js?v=3.4'
+import { el, request, logFailure, failureReason } from './shared.js?v=3.4'
 
 export const ranks = [
   [0, '少ない', '10未満', '#50d8b5'],
@@ -33,16 +33,19 @@ const dateText = (i) => {
 export async function initPollen(cities) {
   const root = el('pollen')
   root.innerHTML = `<h2>${cat()}花粉飛散情報</h2>
+  <div id="wxGate" role="status">${lockedCat()}<strong id="gateLabel">配信を確認中…</strong><div id="unlockDate"></div></div>
+  <div id="wxLive" hidden>
   <div id="wxPanel"></div>
-  <div id="pastPollen">過去の観測記録を読み込み中…</div>
+  <details id="pollenArchive"><summary>過去の記録　2026年1〜5月</summary>
+  <div id="pastPollen">過去の観測記録を読み込み中…</div></details>
   <details id="pollenCalc"><summary>別の観測値でランクを調べる</summary>
   <p>スギ・ヒノキの1日あたりの観測値（個/cm²）</p>
   <label>観測値 <input type="number" min="0" step="any" inputmode="decimal" id="pollenCount" placeholder="個/cm²"/></label>
   <output for="pollenCount" id="personalRank"></output></details>
-  <div id="pollenGuide">
+  <div id="pollenGuide" hidden>
   <h3>飛散量の5段階 <small>1日あたりの個数 / cm²</small></h3>
   <div class="pollenRanks">${ranks.map(([, name, range, color], i) => `<div style="color:${color}">${kitten(i)}<b>${name}</b><small>${range}</small></div>`).join('')}</div>
-</div>`
+</div></div>`
   const showHourly = hourlyPanel()
   el('pollenCount').oninput = (e) => {
     const level = pollenRank(e.target.valueAsNumber)
@@ -64,8 +67,7 @@ export async function initPollen(cities) {
     return showHourly
   }
   el('pastPollen').innerHTML =
-    `<div class="pollenHeading"><strong>スギ・ヒノキの日別記録</strong><span>2026年 1〜5月</span></div>
-  <select aria-label="花粉の観測地点" id="pollenPlace">${reports.map((r, i) => `<option value="${i}">${r.pref}　${r.name}</option>`).join('')}</select>
+    `<select aria-label="花粉の観測地点" id="pollenPlace">${reports.map((r, i) => `<option value="${i}">${r.pref}　${r.name}</option>`).join('')}</select>
   <div class="species"><button id="cedar">スギ</button><button id="cypress">ヒノキ</button></div>
   <div id="pollenValue" aria-live="polite"></div>
   <div id="pollenPlot"></div>
@@ -73,6 +75,7 @@ export async function initPollen(cities) {
   <div class="pollenStepper"><button aria-label="前の観測日" id="prevPollen">‹</button><input aria-label="過去の観測日" type="range" min="0" max="150" id="pollenDay"/><button aria-label="次の観測日" id="nextPollen">›</button><button id="peakPollen">最多日</button></div>
   <p>斜線は記録なし</p>`
   el('pollenValue').after(el('pollenGuide'))
+  el('pollenGuide').hidden = false
   let species = 'cedar',
     cityId
   const range = el('pollenDay'),
@@ -102,7 +105,7 @@ export async function initPollen(cities) {
       el('prevPollen').disabled = i === 0
       el('nextPollen').disabled = i === values.length - 1
       el('pollenCursor').style.left = (100 * (i + 0.5)) / values.length + '%'
-      const date = '2026年' + dateText(i) + (i === peak ? ' ・ 最多日' : '')
+      const date = '過去　2026年' + dateText(i) + (i === peak ? ' ・ 最多日' : '')
       el('pollenValue').innerHTML =
         level === null
           ? `<div><small>${date}</small><b>記録なし</b></div>`

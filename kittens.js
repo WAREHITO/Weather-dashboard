@@ -61,3 +61,17 @@ export function cat(level, color) {
   const drawing = level === undefined ? face(0) : badge(level, color)
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" class="kitten" aria-hidden="true">${drawing}</svg>`
 }
+
+// The padlock replaces the rank badge while today's observations are unavailable.
+export function lockedCat() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 84" class="lockedCat" aria-hidden="true">
+    <g transform="translate(0 1) scale(.96)">${face(0)}</g>
+    <g stroke="#10141e" stroke-linejoin="round">
+      <path d="M55 56v-7a12 12 0 0 1 24 0v7" fill="none" stroke-width="10"/>
+      <path d="M55 56v-7a12 12 0 0 1 24 0v7" stroke="#dae6ff" fill="none" stroke-width="5"/>
+      <rect x="48" y="52" width="38" height="29" rx="7" fill="#ffce6c" stroke-width="3"/>
+    </g>
+    <circle cx="67" cy="64" r="4.3" fill="#2c2330"/>
+    ${line('M67 65v7', '#2c2330', 4)}
+  </svg>`
+}

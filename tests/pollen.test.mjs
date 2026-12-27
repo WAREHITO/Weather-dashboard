@@ -34,7 +34,7 @@ test('環境省による28観測地点、千代田区の実測値と飛散総数
   assert.equal(cypress.reduce((n, v) => n + (v ?? 0), 0).toFixed(1), '1776.2')
 })
 
-import { parseHourly } from '../pollen-hourly.js'
+import { parseHourly, expectedOpening } from '../pollen-hourly.js'
 
 test('花粉の時間別CSVは欠測とゼロを区別し、別地点・別日・重複・異常値を拒否する', () => {
   const line = '13201,2026-03-01T01:00:00+09:00,0'
@@ -58,4 +58,11 @@ test('5段階のシャム猫は各ランクの色と固有の数字を表示す�
     return svg.match(/<path d="([^"]+)"[^>]*stroke-width="4.3"/)[1]
   })
   assert.equal(new Set(digits).size, 5)
+})
+
+test('花粉の解禁目安は年をまたぎ、配信期間中の一時欠測を翌年扱いしない', () => {
+  for (const day of ['2026-08-13', '2026-12-27', '2027-01-01', '2027-01-23'])
+    assert.equal(expectedOpening(day), '2027年1月23日')
+  for (const day of ['2027-01-24', '2027-03-19', '2027-08-12']) assert.equal(expectedOpening(day), null)
+  assert.equal(expectedOpening('2027-12-31'), '2028年1月23日')
 })

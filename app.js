@@ -1,7 +1,7 @@
-import { initPollen } from './pollen.js?v=3.3'
-import { showRadar, stopRadar } from './radar-view.js?v=3.3'
-import { meteo } from './meteo.js?v=3.3'
-import { applyPressure } from './pressure.js?v=3.3'
+import { initPollen } from './pollen.js?v=3.4'
+import { showRadar, stopRadar } from './radar-view.js?v=3.4'
+import { meteo } from './meteo.js?v=3.4'
+import { applyPressure } from './pressure.js?v=3.4'
 import {
   el,
   fmt,
@@ -12,7 +12,7 @@ import {
   dateLabel,
   failureReason,
   logFailure,
-} from './shared.js?v=3.3'
+} from './shared.js?v=3.4'
 import {
   names,
   jst,
@@ -29,10 +29,10 @@ import {
   laundry,
   clothes,
   discomfort,
-} from './weather.js?v=3.3'
-import { chart, week } from './chart.js?v=3.3'
-import { icon, weather } from './icons.js?v=3.3'
-import { showTrack, stopTrack } from './track.js?v=3.3'
+} from './weather.js?v=3.4'
+import { chart, week } from './chart.js?v=3.4'
+import { icon, weather } from './icons.js?v=3.4'
+import { showTrack, stopTrack } from './track.js?v=3.4'
 
 const store = {
   get(k, def = null) {

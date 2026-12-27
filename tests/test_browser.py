@@ -73,6 +73,9 @@ async def check(page):
                 return await route.fulfill(path=path)
         if url.hostname == "wxtech.weathernews.com":
             query = parse_qs(url.query)
+            if query["start"] == ["20260601"]:
+                body = "citycode,date,pollen\n13104,2026-06-01T03:00:00+09:00,0"
+                return await route.fulfill(body=body, headers=CORS)
             if query["start"] == ["20260302"]:
                 delayed.set()
                 await release.wait()
@@ -203,6 +206,10 @@ async def check(page):
         await expect(page.locator("a[href^=http], #wxError, #sources")).to_have_count(0)
         await expect(page.locator("#credits")).to_be_hidden()
         await expect(page.locator(".pollenRanks .kitten")).to_have_count(5)
+        await expect(page.locator("#wxResult")).to_contain_text("0 個/cm²")
+        await expect(page.locator("#wxGate")).to_be_hidden()
+        await expect(page.locator("#pollenValue")).to_be_hidden()
+        await page.locator("#wxDay").fill("2026-03-03")
         await expect(page.locator("#wxResult")).to_contain_text("配信データはありません")
         assert any("HTTP 404" in msg and "wxtech.weathernews.com" in msg for msg in logs)
         await expect(page.locator("#pollen")).not_to_contain_text("HTTP 404")
@@ -217,7 +224,9 @@ async def check(page):
             await expect(page.locator("#wxResult")).to_contain_text("12 個/cm²")
         await expect(page.locator("#wxPlot .gap")).to_have_count(23)
         await page.locator("#wxToday").click()
-        await expect(page.locator("#wxGraph")).to_be_hidden()
+        await expect(page.locator("#wxResult")).to_contain_text("0 個/cm²")
+        await page.locator("#pollenArchive summary").click()
+        await expect(page.locator("#pollenValue")).to_contain_text("過去")
         await expect(page.locator("#catOptions")).to_have_count(0)
         await expect(page.locator(".pollenRanks .kitten circle")).to_have_count(5)
         await expect(page.locator("#pollenValue .kitten circle")).to_have_count(1)

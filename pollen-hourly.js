@@ -1,7 +1,31 @@
-import { el, request, logFailure, failureReason } from './shared.js?v=3.3'
+import { el, request, logFailure, failureReason } from './shared.js?v=3.4'
 
 const source = 'https://wxtech.weathernews.com/opendata/v1/pollen'
 const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
+
+// Spring/summer availability, MM-DD. Provider ranges for 2022–25 and
+// observations in Hachioji and Shinjuku for 2026. See README for provenance.
+const seasons = [
+  ['02-03', '07-03'],
+  ['02-07', '07-30'],
+  ['01-16', '07-24'],
+  ['01-18', '08-10'],
+  ['01-23', '08-12'],
+]
+const medianStart = seasons.map(([start]) => start).sort()[Math.floor(seasons.length / 2)]
+const latestEnd = seasons
+  .map(([, end]) => end)
+  .sort()
+  .at(-1)
+
+export function expectedOpening(day) {
+  const monthDay = day.slice(5)
+  // A missing day during the season is not evidence of next year's closure.
+  if (monthDay > medianStart && monthDay <= latestEnd) return null
+  const year = Number(day.slice(0, 4)) + Number(monthDay > latestEnd)
+  const [month, date] = medianStart.split('-').map(Number)
+  return year + '年' + month + '月' + date + '日'
+}
 
 export function parseHourly(csv, id, day) {
   const [header, ...rows] = csv.trim().split(/\r?\n/)
@@ -63,25 +87,67 @@ export function hourlyPanel() {
     <small id="wxCount"></small></div>`
   const picker = el('wxDay')
   picker.value = picker.max = today()
+  const gate = el('wxGate'),
+    live = el('wxLive'),
+    archive = el('pollenArchive')
+  const cache = new Map()
   let selected,
     visible = false,
-    follow = true,
-    sequence = 0,
     active = '',
-    timer
-  const cache = new Map()
+    timer,
+    sequence = 0,
+    unlocked = ''
+  const fresh = (data) => data && Date.now() - data.time < 15 * 60000
+
+  function lock(label, estimate = null) {
+    unlocked = ''
+    live.hidden = true
+    archive.open = el('pollenCalc').open = false
+    gate.hidden = false
+    el('gateLabel').textContent = label
+    el('unlockDate').textContent = estimate ? 'アンロックは' + estimate + '頃です' : ''
+  }
+
+  async function load(id, day, force) {
+    const key = id + '/' + day
+    const cached = cache.get(key)
+    if (!force && fresh(cached)) return cached
+    const date = day.replaceAll('-', '')
+    const url = source + '?' + new URLSearchParams({ citycode: id, start: date, end: date })
+    try {
+      const hours = await request(url, (csv) => parseHourly(csv, id, day), true)
+      return { hours, time: Date.now() }
+    } catch (error) {
+      logFailure('時間別花粉 ' + id + ' ' + day, error.message)
+      return { error, time: Date.now() }
+    }
+  }
+
+  function remember(key, data) {
+    if (cache.size >= 48) cache.delete(cache.keys().next().value)
+    cache.set(key, data)
+  }
+  const noReport = (error) => error?.status === 404 && error.message.includes('data does not exist')
+  function unavailable({ error, hours }) {
+    if (error) return noReport(error) ? 'この日の配信データはありません' : failureReason(error.message)
+    return hours.some((v) => v !== null) ? '' : 'この日の観測値はすべて欠測です'
+  }
+
   function update(force = false) {
     if (!selected) return
-    picker.max = today()
-    if (follow) picker.value = picker.max
+    const id = selected.id,
+      now = today(),
+      current = id + '/' + now
+    picker.max = now
+    if (current !== unlocked) picker.value = now
     const day = picker.value,
-      id = selected.id,
       key = id + '/' + day
     el('wxPlace').textContent = selected.name + 'の花粉'
-    if (!force && active === key) return
+    if (!force && active === key && fresh(cache.get(current)) && fresh(cache.get(key))) return
     const turn = ++sequence
     clearTimeout(timer)
     active = ''
+    if (unlocked !== current) lock('配信を確認中…')
     el('wxGraph').hidden = true
     if (!day || !picker.validity.valid) {
       el('wxResult').textContent = '2022年2月3日から今日までの日付を選んでください'
@@ -90,52 +156,46 @@ export function hourlyPanel() {
     el('wxResult').textContent = '観測記録を確認中…'
     if (!visible) return
     active = key
-    const date = day.replaceAll('-', '')
-    const url = source + '?' + new URLSearchParams({ citycode: id, start: date, end: date })
     timer = setTimeout(async () => {
-      let data = cache.get(key)
-      if (force || !data || Date.now() - data.time >= 15 * 60000) {
-        try {
-          const hours = await request(url, (csv) => parseHourly(csv, id, day), true)
-          data = { hours, time: Date.now() }
-        } catch (error) {
-          logFailure('時間別花粉 ' + id + ' ' + day, error.message)
-          data = { error, time: Date.now() }
-        }
-        if (turn !== sequence) return
-        if (cache.size >= 48) cache.delete(cache.keys().next().value)
-        cache.set(key, data)
-      }
+      // Always verify today's feed before exposing a historical selection.
+      const latest = await load(id, now, force)
       if (turn !== sequence) return
-      const { error, hours } = data
-      if (error) {
-        el('wxResult').textContent =
-          error.status === 404 && error.message.includes('data does not exist')
-            ? 'この日の配信データはありません'
-            : failureReason(error.message)
-      } else if (!hours.some((v) => v !== null)) {
-        el('wxResult').textContent = 'この日の観測値はすべて欠測です'
-      } else drawHours(hours, day)
+      if (today() !== now) return update()
+      remember(current, latest)
+      const reason = unavailable(latest)
+      if (reason) {
+        const noData = !latest.error || noReport(latest.error)
+        const estimate = noData && expectedOpening(now)
+        lock(estimate ? '花粉データの配信待ち' : reason, estimate)
+        return
+      }
+      unlocked = current
+      gate.hidden = true
+      live.hidden = false
+      const data = day === now ? latest : await load(id, day, force)
+      if (turn !== sequence) return
+      if (today() !== now) return update()
+      if (day !== now) remember(key, data)
+      const missing = unavailable(data)
+      if (missing) el('wxResult').textContent = missing
+      else drawHours(data.hours, day)
     }, 250)
   }
-  picker.onchange = () => {
-    follow = picker.value === today()
-    update()
-  }
+  picker.onchange = () => update()
   el('wxToday').onclick = () => {
-    follow = true
+    picker.value = today()
     update()
   }
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
-    if (visible) {
-      if (!cache.has(active) || Date.now() - cache.get(active).time >= 15 * 60000) active = ''
-      update()
+    if (visible) update()
+    else if (!el('pollen').getClientRects().length) {
+      archive.open = el('pollenCalc').open = false
+      picker.value = today()
     }
-  }).observe(panel)
+  }).observe(el('pollen'))
   return (city, force) => {
     selected = city
-    if (follow && cache.has(active) && Date.now() - cache.get(active).time >= 15 * 60000) active = ''
     update(force)
   }
 }

@@ -19,7 +19,6 @@
 #pollen p a {
   white-space: nowrap;
 }
-.pollenNow,
 .pollenHeading,
 .pollenStepper,
 #pollenValue,
@@ -29,13 +28,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-.pollenNow {
-  padding: 16px var(--edge) 0;
-  font-weight: 600;
-}
-.pollenNow b {
-  color: #ffcd78;
 }
 #pastPollen {
   border-block: 1px solid var(--grid);
@@ -223,9 +215,6 @@
   #pollenGuide h3 small {
     font-size: 11px;
   }
-  .pollenNow {
-    padding-top: 10px;
-  }
   #pollen p {
     padding-block: 6px;
   }
@@ -277,4 +266,141 @@
   gap: 6px;
   align-items: center;
   vertical-align: middle;
+}
+#wxPanel {
+  padding: 14px var(--edge) 0;
+}
+#wxPanel .pollenHeading {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#wxPanel p {
+  padding: 8px 0 0;
+  color: #b2bfd4;
+}
+.wxControls,
+#catOptions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.wxControls button,
+#catOptions button,
+#wxDay {
+  background: #1c2639;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 14px;
+  color: #d5e3fb;
+}
+#wxDay {
+  color-scheme: dark;
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+  color: #fff;
+  border: 1px solid #3b4b64;
+}
+#wxResult {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 49px;
+  color: #c4d1ea;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+#wxResult b {
+  color: #86c9ff;
+  font-size: 19px;
+}
+#wxError {
+  color: #ffc284;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#wxError summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+#wxGraph[hidden],
+#wxError[hidden] {
+  display: none;
+}
+#wxPlot {
+  height: 84px;
+  display: flex;
+  align-items: stretch;
+  background: repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 28px);
+}
+#wxPlot button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 1px;
+  display: flex;
+  align-items: end;
+  border-radius: 0;
+}
+#wxPlot i {
+  width: 100%;
+  background: #599cf6;
+  border-radius: 2px 2px 0 0;
+}
+#wxPlot .gap {
+  background: repeating-linear-gradient(135deg, #344159 0 2px, transparent 2px 6px);
+}
+#wxPlot [aria-pressed='true'] {
+  background: #25375b;
+  outline: 1px solid #95c5ff;
+}
+#wxPlot [aria-pressed='true'] i:not(.gap) {
+  background: #a1e3ff;
+}
+#wxCount {
+  font-size: 12px;
+  color: #adbbcf;
+}
+#catOptions {
+  background: #0c1019;
+  padding: 3px;
+  border-radius: 9px;
+  gap: 2px;
+  margin-bottom: 9px;
+}
+#catOptions button {
+  flex: 1;
+  background: transparent;
+  padding: 0;
+  font-weight: 600;
+  font-size: 13px;
+  color: #b2bfd4;
+}
+#catOptions button[aria-pressed='true'] {
+  background: #243b63;
+  color: #abd2ff;
+}
+@media (max-width: 380px) {
+  .wxControls button,
+  #wxDay {
+    padding: 0 6px;
+  }
+  #catOptions button {
+    font-size: 12px;
+  }
+  #wxResult span {
+    font-size: 12px;
+  }
+  #pollen .pollenHeading {
+    font-size: 14px;
+  }
+  #pollen .pollenHeading span {
+    font-size: 12px;
+  }
+}
+#wxGraph .pollenMonths span {
+  text-align: left;
+}
+#wxPlot {
+  touch-action: pan-y;
 }

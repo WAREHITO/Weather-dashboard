@@ -1,4 +1,4 @@
-const release = '3.1'
+const release = '3.2'
 const version = 'sora-v' + release
 const scope = self.registration.scope
 const entry = new URL('./?v=' + release, scope).href
@@ -16,6 +16,8 @@ const staticFiles = [
 const code = [
   'mobile.css',
   'pollen.js',
+  'kittens.js',
+  'pollen-hourly.js',
   'pollen.css',
   'style.css',
   'pressure.css',

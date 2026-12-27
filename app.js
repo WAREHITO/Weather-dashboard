@@ -1,8 +1,8 @@
-import { initPollen } from './pollen.js?v=3.1'
-import { showRadar, stopRadar } from './radar-view.js?v=3.1'
-import { meteo } from './meteo.js?v=3.1'
-import { applyPressure } from './pressure.js?v=3.1'
-import { el, fmt, signed, tone, escapeText as esc, request, dateLabel } from './shared.js?v=3.1'
+import { initPollen } from './pollen.js?v=3.2'
+import { showRadar, stopRadar } from './radar-view.js?v=3.2'
+import { meteo } from './meteo.js?v=3.2'
+import { applyPressure } from './pressure.js?v=3.2'
+import { el, fmt, signed, tone, escapeText as esc, request, dateLabel } from './shared.js?v=3.2'
 import {
   names,
   jst,
@@ -19,10 +19,10 @@ import {
   laundry,
   clothes,
   discomfort,
-} from './weather.js?v=3.1'
-import { chart, week } from './chart.js?v=3.1'
-import { icon, weather } from './icons.js?v=3.1'
-import { showTrack, stopTrack } from './track.js?v=3.1'
+} from './weather.js?v=3.2'
+import { chart, week } from './chart.js?v=3.2'
+import { icon, weather } from './icons.js?v=3.2'
+import { showTrack, stopTrack } from './track.js?v=3.2'
 
 const store = {
   get(k, def = null) {
@@ -336,7 +336,7 @@ function select(c, force = false) {
   store.set('selected', city.id)
   token++
   closeWatch()
-  showPollen?.(c)
+  showPollen?.(c, force)
   el('scroll').dataset.date = ''
   render()
   loadForecast(c, force)
@@ -538,7 +538,7 @@ async function init() {
     return
   }
   setup()
-  initPollen(cities).then((show) => {
+  initPollen(cities, store).then((show) => {
     showPollen = show
     showPollen?.(city)
   })

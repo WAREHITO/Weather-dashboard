@@ -1,6 +1,6 @@
-import { meteo } from './meteo.js?v=3.1'
-import { el, fmt, request, escapeText as esc } from './shared.js?v=3.1'
-import { valid, hour, addHours, models, modelUrl, weightedMedian } from './weather.js?v=3.1'
+import { meteo } from './meteo.js?v=3.2'
+import { el, fmt, request, escapeText as esc } from './shared.js?v=3.2'
+import { valid, hour, addHours, models, modelUrl, weightedMedian } from './weather.js?v=3.2'
 
 const side = 7,
   center = 24

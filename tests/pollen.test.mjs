@@ -33,3 +33,28 @@ test('環境省による28観測地点、千代田区の実測値と飛散総数
   assert.equal(cedar.reduce((n, v) => n + (v ?? 0), 0).toFixed(1), '3513.9')
   assert.equal(cypress.reduce((n, v) => n + (v ?? 0), 0).toFixed(1), '1776.2')
 })
+
+import { parseHourly } from '../pollen-hourly.js'
+import { cat, designs } from '../kittens.js'
+
+test('花粉の時間別CSVは欠測とゼロを区別し、別地点・別日・重複・異常値を拒否する', () => {
+  const line = '13201,2026-03-01T01:00:00+09:00,0'
+  const parse = (body) => parseHourly('\uFEFFcitycode,date,pollen\r\n' + body + '\r\n', '13201', '2026-03-01')
+  const hourly = parse(line + '\n13201,2026-03-01T02:00:00+09:00,-9999\n13201,2026-03-01T03:00:00+09:00,8')
+  assert.equal(hourly.length, 24)
+  assert.deepEqual(hourly.slice(0, 4), [null, 0, null, 8])
+  for (const invalid of [
+    line.replace('13201', '13104'),
+    line.replace('03-01', '03-02'),
+    line + '\n' + line,
+    line + 'bad',
+    line.replace('T01', 'T24'),
+  ])
+    assert.throws(() => parse(invalid))
+})
+test('シャム猫4案はそれぞれ異なる5段階を描画する', () => {
+  const drawings = designs.flatMap((_, i) =>
+    ranks.map((rank, n) => cat(n, i, rank[3]).split('data-level="' + n + '">')[1]),
+  )
+  assert.equal(new Set(drawings).size, 20)
+})

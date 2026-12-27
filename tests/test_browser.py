@@ -60,6 +60,8 @@ async def check(page):
     responses = {grid: json.dumps(meteo_data(grid)) for grid in (False, True)}
     page.on("pageerror", lambda error: errors.append(str(error)))
 
+    delayed = asyncio.Event()
+    release = asyncio.Event()
     async def intercept(route):
         nonlocal retries, active
         url = urlsplit(route.request.url)
@@ -67,6 +69,17 @@ async def check(page):
             path = ROOT / (url.path[len(PREFIX):] or "index.html")
             if path.parent == ROOT and path.is_file():
                 return await route.fulfill(path=path)
+        if url.hostname == "wxtech.weathernews.com":
+            query = parse_qs(url.query)
+            if query["start"] == ["20260302"]:
+                delayed.set()
+                await release.wait()
+                body = "citycode,date,pollen\n13104,2026-03-02T03:00:00+09:00,99"
+                return await route.fulfill(body=body, headers=CORS)
+            if query["start"] == ["20260301"]:
+                body = "citycode,date,pollen\n13104,2026-03-01T03:00:00+09:00,12"
+                return await route.fulfill(body=body, headers=CORS)
+            return await route.fulfill(status=404, json={"errors":[{"message":"data does not exist"}]}, headers=CORS)
         if url.hostname == "www.jma.go.jp":
             if url.path.endswith("latest_time.txt"):
                 return await route.fulfill(body=START.isoformat(), headers=CORS)
@@ -184,6 +197,25 @@ async def check(page):
             "href", "https://weathernews.jp/pollen/tokyo/13104/"
         )
         await expect(page.locator(".pollenRanks .kitten")).to_have_count(5)
+        await expect(page.locator("#wxResult")).to_contain_text("配信データはありません")
+        await expect(page.locator("#wxError")).to_contain_text("HTTP 404")
+        if width == 320:
+            await page.locator("#wxDay").fill("2026-03-02")
+            await asyncio.wait_for(delayed.wait(), 5)
+        await page.locator("#wxSpring").click()
+        await expect(page.locator("#wxResult")).to_contain_text("12 個/cm²")
+        if width == 320:
+            release.set()
+            await page.wait_for_timeout(300)
+            await expect(page.locator("#wxResult")).to_contain_text("12 個/cm²")
+        await expect(page.locator("#wxPlot .gap")).to_have_count(23)
+        await expect(page.locator("#wxError")).to_be_hidden()
+        await page.locator("#wxToday").click()
+        await expect(page.locator("#wxGraph")).to_be_hidden()
+        for button in await page.locator("#catOptions button").all():
+            await button.click()
+            await expect(button).to_have_attribute("aria-pressed", "true")
+            await expect(page.locator(".pollenRanks .kitten")).to_have_count(5)
         await page.locator("#cedar").click()
         await expect(page.locator("#pollenValue")).to_contain_text("323.5")
         await page.locator("#cypress").click()

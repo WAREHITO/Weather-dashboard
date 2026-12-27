@@ -1,4 +1,4 @@
-import { valid } from './weather.js?v=3.1'
+import { valid } from './weather.js?v=3.2'
 export const el = (id) => document.getElementById(id)
 export const fmt = (x, n = 0) => (valid(x) ? x.toFixed(n) : '—')
 export const signed = (x) => (valid(x) ? (x > 0 ? '+' : '') + fmt(x, 1) : '—')
@@ -21,7 +21,8 @@ export async function request(url, parse, isText = false) {
       const body = await response.text()
       let reason
       try {
-        reason = JSON.parse(body)?.reason
+        const detail = JSON.parse(body)
+        reason = detail?.reason || detail?.errors?.[0]?.message
       } catch {
         if (response.headers.get('content-type')?.includes('text/plain')) reason = body.trim().slice(0, 240)
       }

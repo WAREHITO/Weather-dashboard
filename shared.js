@@ -1,4 +1,4 @@
-import { valid } from './weather.js?v=3.4'
+import { valid } from './weather.js?v=4.0'
 export const el = (id) => document.getElementById(id)
 export const fmt = (x, n = 0) => (valid(x) ? x.toFixed(n) : '—')
 export const signed = (x) => (valid(x) ? (x > 0 ? '+' : '') + fmt(x, 1) : '—')

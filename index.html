@@ -9,17 +9,28 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <link rel="stylesheet" href="./style.css?v=3.4" />
-    <link rel="stylesheet" href="./pressure.css?v=3.4" />
-    <link rel="stylesheet" href="./radar.css?v=3.4" />
-    <link rel="stylesheet" href="./pollen.css?v=3.4" />
-    <link rel="stylesheet" href="./mobile.css?v=3.4" />
+    <link rel="stylesheet" href="./style.css?v=4.0" />
+    <link rel="stylesheet" href="./pressure.css?v=4.0" />
+    <link rel="stylesheet" href="./radar.css?v=4.0" />
+    <link rel="stylesheet" href="./pollen.css?v=4.0" />
+    <link rel="stylesheet" href="./mobile.css?v=4.0" />
+    <link rel="stylesheet" href="./dashboard.css?v=4.0" />
   </head>
-  <body data-view="pressure">
+  <body class="blocked" data-view="pressure">
+    <div id="official">
+      <button id="bulletin" aria-controls="reports" aria-expanded="false">気象庁　確認中</button>
+      <div id="reports" hidden>
+        <div id="warning"></div>
+        <button id="retryAlerts">再確認</button><button id="dismissReports">閉じる</button>
+      </div>
+    </div>
+    <button id="backOfficial">公式発表へ</button>
+    <div class="sr" id="urgent" role="alert"></div>
+    <div class="sr" id="routine" role="status"></div>
     <header>
-      <button class="brand" aria-label="そらチャートの情報" aria-haspopup="dialog"
-        ><img src="./icon.svg" width="34" height="34" alt="" />そらチャート<small id="version"></small
-      ></button>
+      <button class="brand" aria-label="そらチャートの情報" aria-haspopup="dialog">
+        <img src="./icon.svg" width="34" height="34" alt="" />そらチャート<small id="version"></small>
+      </button>
       <div class="search">
         <label
           ><i data-icon="search"></i
@@ -61,6 +72,7 @@
               <button id="trackTab"><i data-icon="drop"></i>24時間予測</button>
             </div>
             <span class="space"></span>
+            <button id="spanMode" aria-label="時間幅を切替">12時間幅</button>
             <div id="dateTabs" class="tabs">
               <button class="on" id="today">今日</button><button id="tomorrow">明日</button>
             </div>
@@ -70,17 +82,35 @@
             </button>
           </div>
           <div class="location">
-            <h1 id="place">読込中</h1>
+            <h1><button id="place" aria-label="地点を選択">読込中</button></h1>
             <button id="star" aria-label="お気に入りを切替"></button><span id="region"></span
-            ><span class="space"></span><span id="date"></span>
+            ><span class="space"></span><span id="date"></span
+            ><button id="prefs" aria-label="表示設定">v4.0</button>
           </div>
-          <div id="mini"></div>
-          <div id="alerts" aria-live="polite"></div>
+
+          <div id="overview"></div>
+          <div id="pressureNow"></div>
           <div id="notice" role="status"></div>
           <div id="forecast">
-            <div id="quote"></div>
-            <div class="key" id="key"></div>
-            <div class="plotScroll" id="scroll"><div id="grid"></div></div>
+            <div class="navigator">
+              <button id="earlier" aria-label="前の１時間">‹</button>
+              <div id="quote"></div>
+              <button id="later" aria-label="次の１時間">›</button>
+            </div>
+            <div id="selected"></div>
+
+            <div
+              class="plotScroll"
+              id="scroll"
+              tabindex="0"
+              role="region"
+              aria-label="気圧と時間別予報。左右キーで時刻を選択"
+            >
+              <div id="grid"></div>
+            </div>
+            <button id="moreRows" aria-expanded="false" aria-controls="grid">
+              ＋ 雨量・気圧値・湿度・風を開く
+            </button>
             <div id="readout"></div>
           </div>
           <div id="radar" hidden></div>
@@ -88,9 +118,16 @@
         </section>
         <section id="weekly"></section>
         <section id="pollen"></section>
-        <section id="life"></section>
+        <details id="life">
+          <summary>生活指数・おすすめコーデ</summary>
+          <div id="indicators"></div>
+        </details>
       </main>
-      <aside id="watch">
+      <aside id="watch" data-section="places">
+        <div id="watchSwitch">
+          <button data-watch="places" aria-pressed="true">地点比較</button
+          ><button data-watch="time" aria-pressed="false">選択時刻・実況</button>
+        </div>
         <section>
           <h2>
             <i data-icon="list"></i>ウォッチリスト<span class="space"></span
@@ -99,26 +136,49 @@
           </h2>
           <div id="favorites"></div>
         </section>
+        <section id="compare"></section>
         <section id="detail"></section>
-        <section id="station"></section>
-        <section id="warning"></section>
+        <details id="observations">
+          <summary>アメダス実況</summary>
+          <section id="station"></section>
+        </details>
       </aside>
     </div>
     <nav id="dock" aria-label="メインメニュー">
-      <button data-page="watch"><i data-icon="list"></i>ウォッチ</button>
+      <button data-page="watch"><i data-icon="list"></i>地点</button>
       <button data-page="pressure" aria-current="page"><i data-icon="market"></i>チャート</button>
-      <button data-page="radar"><i data-icon="cloud"></i>雨雲</button>
+      <button data-page="radar"><i data-icon="cloud"></i>雨雪</button>
       <button data-page="weekly"><i data-icon="calendar"></i>週間</button>
       <button data-page="pollen"><i data-icon="pollen"></i>花粉</button>
     </nav>
     <dialog id="credits" aria-label="そらチャートの情報">
-      <p>予報　Open-Meteo（CC BY 4.0・加工）<br />
+      <button class="officialCopy"></button>
+      <h2>表示設定</h2>
+      <label
+        >配色
+        <select id="scheme">
+          <option value="dark">暗色</option>
+          <option value="light">明色</option>
+          <option value="system">端末に合わせる</option>
+        </select></label
+      >
+      <label
+        >表示
+        <select id="density">
+          <option value="auto">画面幅に合わせる</option>
+          <option value="compact">判断</option>
+          <option value="full">比較</option>
+        </select></label
+      >
+      <p>
+        予報　Open-Meteo（CC BY 4.0・加工）<br />
         警報・実況・雨雲　気象庁（加工）<br />
         時間別花粉　ウェザーニュースのポールンロボで観測<br />
-        日別花粉　環境省 花粉飛散量調査（加工）</p>
+        日別花粉　環境省 花粉飛散量調査（加工）
+      </p>
       <form method="dialog"><button>閉じる</button></form>
     </dialog>
     <noscript>このアプリには JavaScript が必要です。</noscript>
-    <script type="module" src="./app.js?v=3.4"></script>
+    <script type="module" src="./app.js?v=4.0"></script>
   </body>
 </html>

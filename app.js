@@ -1,7 +1,9 @@
-import { initPollen } from './pollen.js?v=3.4'
-import { showRadar, stopRadar } from './radar-view.js?v=3.4'
-import { meteo } from './meteo.js?v=3.4'
-import { applyPressure } from './pressure.js?v=3.4'
+import { assessWarnings, showAlerts, announce, stamp } from './alerts.js?v=4.0'
+import { decide, upcoming, interval } from './decision.js?v=4.0'
+import { initPollen } from './pollen.js?v=4.0'
+import { showRadar, stopRadar } from './radar-view.js?v=4.0'
+import { meteo } from './meteo.js?v=4.0'
+import { applyPressure, pressureSummary } from './pressure.js?v=4.0'
 import {
   el,
   fmt,
@@ -12,7 +14,7 @@ import {
   dateLabel,
   failureReason,
   logFailure,
-} from './shared.js?v=3.4'
+} from './shared.js?v=4.0'
 import {
   names,
   jst,
@@ -25,14 +27,13 @@ import {
   wind,
   nearest,
   observation,
-  warnings,
   laundry,
   clothes,
   discomfort,
-} from './weather.js?v=3.4'
-import { chart, week } from './chart.js?v=3.4'
-import { icon, weather } from './icons.js?v=3.4'
-import { showTrack, stopTrack } from './track.js?v=3.4'
+} from './weather.js?v=4.0'
+import { chart, week, resetSelection } from './chart.js?v=4.0'
+import { icon, weather } from './icons.js?v=4.0'
+import { showTrack, stopTrack } from './track.js?v=4.0'
 
 const store = {
   get(k, def = null) {
@@ -50,6 +51,12 @@ const store = {
     }
   },
 }
+let bulletin,
+  warningIssue = '確認中',
+  alertTicket = 0,
+  lastAlertCheck = 0,
+  warningBusy = false,
+  wetUntil = 0
 let showPollen
 let timer
 function message(text) {
@@ -115,7 +122,7 @@ const forecastGroup = 'Open-Meteo ・ 5モデル'
 // Map errors are shown on the affected layer only.
 const weatherLabels = new Map([
   [forecastGroup, '予報'],
-  ['気象庁 警報', '警報・注意報'],
+
   ['気象庁 観測所', 'アメダス'],
   ['気象庁 観測値', 'アメダス'],
   ['気象庁 最新時刻', 'アメダス'],
@@ -135,26 +142,103 @@ function diagnostics() {
     ([reason, labels]) => [...labels].join('・') + '　' + reason,
   ).join('\n')
 }
+let chosenTime
 function watch() {
   const a = favs.map(byId).filter(Boolean)
   el('favorites').innerHTML =
-    '<div class="watchrow caption"><span>地点</span><span>気温 °C</span><span>気圧 hPa</span><span>前時比</span></div>' +
+    `<div class="watchTime">${(chosenTime || now()).slice(5).replace('T', ' ')} JST</div><div class="watchrow caption"><span>地点</span><span>気温 °C</span><span>気圧 hPa</span><span>前時比</span></div>` +
     (a
       .map((c) => {
         const rows = cache(c.id)?.hours,
-          t = now()
+          t = chosenTime || now()
         const r = rows?.find((x) => x.time === t),
           p = rows?.find((x) => x.time === addHours(t, -1))?.pressure
         const diff = valid(p) && valid(r?.pressure) ? r.pressure - p : null
-        const stale = cache(c.id) && (!fresh.has(c.id) || Date.now() - cache(c.id).at > 3600000)
+        const stale =
+          cache(c.id) &&
+          (!fresh.has(c.id) || Date.now() - cache(c.id).at > 3600000 || cache(c.id).at > Date.now())
         const error = sources.get(c.id)?.get(forecastGroup)?.error
         const reason = error ? `<small class="watchError">${failureReason(error)}</small>` : ''
-        return `<button class="watchrow ${city.id === c.id ? 'active' : ''}" data-city="${c.id}"><span>${c.name}${stale ? ' (保存)' : ''}</span><span>${fmt(r?.temp, 1)}</span><span>${fmt(r?.pressure, 1)}</span><span class="${tone(diff)}">${signed(diff)}</span>${reason}</button>`
+        return `<button class="watchrow ${city.id === c.id ? 'active' : ''}" data-city="${c.id}"><span>${c.name}${stale ? ' (保存)' : ''}${cache(c.id) ? '<small class="received">' + stamp(cache(c.id).at).slice(stale ? 0 : 6) + ' 取得</small>' : ''}</span><span>${fmt(r?.temp, 1)}</span><span>${fmt(r?.pressure, 1)}</span><span class="${tone(diff)}">${signed(diff)}</span>${reason}</button>`
       })
       .join('') || '<p>地点名の星を押すと登録できます。</p>') +
     (a.length > 5 ? '<p>自動更新は先頭5地点と選択中の地点です。</p>' : '')
   el('star').innerHTML = icon('star', 20)
   el('star').setAttribute('aria-pressed', favs.includes(city.id))
+}
+function selection(r) {
+  chosenTime = r.time
+  el('quote').textContent =
+    (r.time === now() ? '現在　' : dateLabel(r.time.slice(0, 10)) + ' ') +
+    r.time.slice(11) +
+    '　' +
+    fmt(r.pressure, 1) +
+    ' hPa'
+  const modelOpen = el('compare').querySelector('details')?.open
+  el('compare').innerHTML =
+    head('clock', '選択 ' + r.time.slice(5).replace('T', ' ')) +
+    matrix([
+      ['気温', fmt(r.temp, 1) + ' °C'],
+      ['気圧', fmt(r.pressure, 1) + ' hPa'],
+      ['降水 ' + interval(r), fmt(r.prob) + '%'],
+    ]) +
+    '<details ' +
+    (modelOpen ? 'open' : '') +
+    '><summary>予報モデルの内訳</summary>' +
+    matrix([
+      ['確率の有効系列', r.probCount + ' / 3'],
+      ...(r.rainSources ? [['0.1 mm超の降水', r.rainVotes + ' / ' + r.rainSources + ' モデル']] : []),
+    ]) +
+    '</details>'
+  watch()
+}
+function forecastStale(f) {
+  return !f || !fresh.has(city.id) || Date.now() - f.at > 3600000 || f.at > Date.now()
+}
+function overview(list = days(cache(city.id), now().slice(0, 10))) {
+  const f = cache(city.id),
+    stale = forecastStale(f)
+  const d = list[0],
+    rows = list.flatMap((d) => d.rows).slice(+now().slice(11, 13)),
+    r = rows[0]
+  const wx = weather(r.code, now() < d.rise || now() >= d.set, 46)
+  const q = upcoming(rows, Date.now())
+  const blocked = document.body.classList.contains('blocked')
+  const action = blocked
+    ? null
+    : stale
+      ? [f ? '保存値のため判断保留' : '予報を確認できません', '']
+      : decide(rows.slice(0, 2), Date.now() < wetUntil)
+  const alertGraphic = action?.[0]?.includes('傘') ? 'drop' : 'cloud'
+  el('overview').innerHTML =
+    `<div class="conditions">${wx.pic}<strong>${fmt(r.temp, 1)}°</strong><div>${wx.name}<small><b class="hot">↑ ${fmt(d.high)}°</b>　<b class="cold">↓ ${fmt(d.low)}°</b></small></div><div class="humidity">湿度 ${fmt(r.rh)}%<small>風 ${fmt(r.speed, 1)} m/s</small></div></div>` +
+    (action
+      ? `<div class="action">${icon(alertGraphic, 25)}<div><b>${action[0]}</b><small>${action[1]}</small></div></div>`
+      : '')
+  el('pressureNow').innerHTML =
+    `<div><strong>気圧 ${fmt(r.pressure, 1)}</strong> hPa</div><div>現在 ${pressureSummary(r.level, r.incomplete)}</div>` +
+    (r.level === 4 && !r.incomplete
+      ? ''
+      : `<div class="nextEvent"><b>${q[0]}</b><small>${q[1]}</small></div>`)
+  el('date').innerHTML =
+    (panel === 'pressure' ? '<span>' + dateLabel(d.date) + ' ' + jst().slice(11) + '</span> ' : '') +
+    (panel !== 'pressure'
+      ? ''
+      : f
+        ? (stale ? '保存 ' : '予報 ') +
+          (jst(f.at).slice(0, 10) === d.date ? jst(f.at).slice(11) : stamp(f.at)) +
+          ' 取得'
+        : '予報未取得')
+  el('indicators').hidden = blocked || stale
+  el('life').hidden = blocked || stale
+  if (blocked || stale) el('life').open = false
+  document.querySelector('#rail a[href="#life"]').hidden = blocked || stale
+}
+function refreshSafety() {
+  showAlerts(city, bulletin, warningIssue)
+  document.dispatchEvent(new Event('sora-safety'))
+  if (document.body.classList.contains('hasWarnings')) document.dispatchEvent(new Event('sora-pause'))
+  overview()
 }
 function render() {
   const f = cache(city.id),
@@ -167,51 +251,61 @@ function render() {
   el('region').textContent = city.pref
   el('date').textContent = panel === 'track' ? '雨量・降雪量' : panel === 'radar' ? '' : dateLabel(d.date)
   document.title = city.name + 'の天気 | そらチャート'
-  const stale = f && (!fresh.has(city.id) || Date.now() - f.at > 3600000)
+  const stale = forecastStale(f)
   const stamp = f ? jst(f.at).slice(5).replace('T', ' ') : ''
   const loading = jobs.has(city.id)
   el('timestamp').textContent =
     (f ? (stale || loading ? '保存 ' : '更新 ') + stamp : '') + (loading ? ' 取得中…' : '')
   el('refresh').disabled = loading
-  const mini = weather(r.code, t < list[0].rise || t >= list[0].set, 25)
-  el('mini').innerHTML =
-    mini.pic +
-    ' <b>' +
-    fmt(r.temp, 1) +
-    '°C</b> ' +
-    mini.name +
-    '　' +
-    icon('drop', 15) +
-    ' ' +
-    fmt(r.prob) +
-    '%　' +
-    icon('wind', 16) +
-    ' ' +
-    fmt(r.speed, 1) +
-    ' m/s <small>' +
-    (stale ? '保存値 ' : '') +
-    (f ? stamp : '') +
-    '</small>'
   el('detail').innerHTML =
     head('sun', city.name + ' ・ 現在の予報') +
     `<div class="current">${wx.pic}<strong>${fmt(r.temp, 1)}°</strong><span>${wx.name}</span></div><p>${f ? stamp + ' 更新' + (stale ? '（保存値）' : '') : '予報なし'}</p>` +
     matrix([
-      ['降水確率', fmt(r.prob) + ' %'],
+      ['降水 ' + interval(r), fmt(r.prob) + ' %'],
       ['湿度', fmt(r.rh) + ' %'],
       ['風向風速', wind(r.direction) + ' ' + fmt(r.speed, 1) + ' m/s'],
       ['紫外線指数', fmt(r.uv, 1)],
       ['露点', fmt(r.dew, 1) + ' °C'],
       ['日の出 / 日の入り', (list[0].rise?.slice(11) || '—') + ' / ' + (list[0].set?.slice(11) || '—')],
     ])
-  if (panel === 'pressure') chart(d, t)
+  overview(list)
+  if (panel === 'pressure') {
+    const values =
+      innerWidth >= 960 && !document.body.classList.contains('compact')
+        ? [...new Set([city.id, ...favs])].flatMap(
+            (id) =>
+              cache(id)
+                ?.hours.filter((x) => x.time.startsWith(d.date))
+                .map((x) => x.pressure)
+                .filter(valid) || [],
+          )
+        : []
+    chart(d, t, selection, values)
+  } else {
+    chosenTime = null
+    el('compare').innerHTML = ''
+  }
   week(list)
   const l = laundry(list[0].rows),
     di = discomfort(r.temp, r.rh)
-  el('life').innerHTML =
+  el('indicators').innerHTML =
     head('sun', '生活指数') +
     `<div class="metrics"><div>今日の洗濯指数<b>${fmt(l)} <small>/ 100</small></b></div><div>不快指数<b>${fmt(di, 1)}</b></div><div>露点<b>${fmt(r.dew, 1)} <small>°C</small></b></div><div>紫外線指数<b>${fmt(r.uv, 1)}</b></div></div>` +
     head('shirt', 'おすすめコーデ ・ 現在') +
-    matrix(clothes(r).map(([k, v]) => [k, v ?? '—']))
+    matrix(
+      clothes(r)
+        .filter(([k]) => k !== '傘')
+        .concat([
+          [
+            '傘',
+            decide(
+              list.flatMap((d) => d.rows).slice(+t.slice(11, 13), +t.slice(11, 13) + 2),
+              Date.now() < wetUntil,
+            )[0],
+          ],
+        ])
+        .map(([k, v]) => [k, v ?? '—']),
+    )
   watch()
   diagnostics()
 }
@@ -219,7 +313,15 @@ function loadForecast(c, force = false) {
   const id = c.id
   if (jobs.has(id)) return jobs.get(id)
   const m = cache(id)
-  if (!force && m && hour(m.at) === now() && Date.now() - m.at < 15 * 60000 && fresh.has(id)) return
+  if (
+    !force &&
+    m &&
+    m.at <= Date.now() &&
+    hour(m.at) === now() &&
+    Date.now() - m.at < 15 * 60000 &&
+    fresh.has(id)
+  )
+    return
   fresh.delete(id)
   for (const label of names) sources.get(id)?.delete(label)
   const group = forecastGroup
@@ -241,6 +343,7 @@ function loadForecast(c, force = false) {
     .finally(() => {
       jobs.delete(id)
       if (city.id === id) render()
+      else if (innerWidth >= 960 && panel === 'pressure') render()
       else {
         watch()
         diagnostics()
@@ -261,31 +364,37 @@ async function official(c, key, url, parse, version, plain = false) {
   }
 }
 async function alerts(c, v) {
-  const heading = head('alert', '警報・注意報')
-  const area = '<p>' + esc(Object.values(c.areas).join('・')) + '</p>'
-  el('alerts').innerHTML = ''
-  el('warning').innerHTML = heading + '<p>確認中…</p>' + area
+  const ticket = ++alertTicket
+  lastAlertCheck = Date.now()
+  warningBusy = true
   try {
-    const a = await official(
+    const record = await official(
       c,
       '気象庁 警報',
       jma + 'warning/data/r8/' + c.office + '.json',
-      (d) => warnings(d, c.areas),
+      (d) => assessWarnings(d, c, bulletin),
       v,
     )
-    if (token !== v) return
-    const text = esc(a.join(' ／ '))
-    el('alerts').innerHTML = text ? `<a href="#warning">${icon('alert', 16)} ${text}</a>` : ''
-    el('warning').innerHTML =
-      heading + '<p>' + (text || '発表中の警報・注意報なし') + '<br>' + jst().slice(11) + ' 確認</p>' + area
+    if (v !== token || ticket !== alertTicket) return
+    announce(record, bulletin)
+    bulletin = record
+    warningIssue = ''
+    store.set('alerts:' + c.id, record)
+    if (record.missing.length) status(c.id, '気象庁 警報', '一部未確認')
+    if (record.missing.length) console.warn('[そらチャート] 警報の未確認範囲', record.missing)
   } catch (e) {
-    if (token === v) el('warning').innerHTML = heading + '<p>' + failureReason(e.message) + '</p>' + area
+    if (v !== token || ticket !== alertTicket) return
+    warningIssue = '最新状況は未確認　' + failureReason(e.message)
+  } finally {
+    if (v === token && ticket === alertTicket) {
+      warningBusy = false
+      refreshSafety()
+    }
   }
 }
 async function stations(c, v) {
-  const h = head('wind', 'アメダス実況')
   sources.get(c.id)?.delete('気象庁 観測値')
-  el('station').innerHTML = h + '<p>取得中…</p>'
+  el('station').innerHTML = '<p>取得中…</p>'
   try {
     const [list, time] = await Promise.allSettled([
       official(
@@ -314,20 +423,24 @@ async function stations(c, v) {
     if (token !== v) return
     if (list.status === 'rejected') throw list.reason
     if (time.status === 'rejected') throw time.reason
-    const stamp = time.value.replace(/[-:T]/g, '') + '00'
+    const fileTime = time.value.replace(/[-:T]/g, '') + '00'
     const a = await official(
       c,
       '気象庁 観測値',
-      jma + 'amedas/data/map/' + stamp + '.json',
+      jma + 'amedas/data/map/' + fileTime + '.json',
       (d) => observation(c, list.value, d),
       v,
     )
     if (token !== v) return
+    const obs = Date.parse(time.value + ':00+09:00')
+    wetUntil = a[0]?.rain > 0 && obs <= Date.now() ? obs + 3600000 : 0
+    render()
     el('station').innerHTML =
-      h +
       '<p>' +
       time.value.slice(5).replace('T', ' ') +
-      ' 観測</p>' +
+      ' 観測・' +
+      stamp(Date.now()) +
+      ' 取得</p>' +
       a
         .map(
           (r, i) =>
@@ -348,12 +461,24 @@ async function stations(c, v) {
         )
         .join('')
   } catch (e) {
-    if (token === v) el('station').innerHTML = h + '<p>' + failureReason(e.message) + '</p>'
+    if (token === v) el('station').innerHTML = '<p>' + failureReason(e.message) + '</p>'
   }
 }
 function select(c, force = false) {
   if (!c) return
+  if (city?.id !== c.id) {
+    bulletin = store.get('alerts:' + c.id)
+    warningIssue = '確認中'
+    wetUntil = 0
+    el('reports').hidden = true
+    el('bulletin').setAttribute('aria-expanded', 'false')
+    resetSelection()
+    activeDay = 0
+    el('today').classList.add('on')
+    el('tomorrow').classList.remove('on')
+  }
   city = c
+  refreshSafety()
   store.set('selected', city.id)
   token++
   closeWatch()
@@ -375,6 +500,7 @@ function tab(next) {
   const previous = document.body.dataset.view
   document.body.dataset.view = next === 'track' ? 'radar' : next
   closeWatch()
+  document.dispatchEvent(new Event('sora-pause'))
   if (['weekly', 'pollen'].includes(next)) next = 'pressure'
   if (next === panel) {
     if (previous !== document.body.dataset.view) {
@@ -421,6 +547,7 @@ function choose(id) {
   el('query').value = ''
   el('results').hidden = true
   el('query').blur()
+  document.body.classList.remove('searching')
   select(byId(id))
   window.scrollTo(0, 0)
 }
@@ -436,12 +563,96 @@ function closeWatch() {
   updateDock()
 }
 function setup() {
-  document.querySelector('.brand').onclick = () => el('credits').showModal()
+  document.querySelector('.brand').onclick = el('prefs').onclick = () => el('credits').showModal()
+  const reveal = (visible) => {
+    el('reports').hidden = !visible
+    el('bulletin').setAttribute('aria-expanded', String(visible))
+    if (visible) {
+      closeWatch()
+      el('results').hidden = true
+      el('reports').scrollTop = 0
+    }
+  }
+  el('backOfficial').onclick = () => {
+    closeWatch()
+    window.scrollTo(0, 0)
+    el('bulletin').focus()
+    reveal(true)
+  }
+  el('bulletin').onclick = () => reveal(el('reports').hidden)
+  el('dismissReports').onclick = () => {
+    reveal(false)
+    el('bulletin').focus()
+  }
+  el('retryAlerts').onclick = () => {
+    if (!warningBusy) alerts(city, token)
+  }
+  document.querySelector('.officialCopy').onclick = () => {
+    el('credits').close()
+    reveal(true)
+    el('bulletin').focus()
+  }
+  new ResizeObserver(() => {
+    const h = el('official').offsetHeight
+    document.documentElement.style.setProperty('--alerts', h + 'px')
+    document.body.classList.toggle('longWarning', h > innerHeight / 3)
+  }).observe(el('official'))
+  el('place').onclick = () => {
+    document.body.classList.add('searching')
+    el('query').focus()
+    search()
+  }
+  el('moreRows').onclick = () => {
+    const on = document.body.classList.toggle('showAll')
+    el('moreRows').setAttribute('aria-expanded', String(on))
+    el('moreRows').textContent = on ? '− 詳細を閉じる' : '＋ 雨量・気圧値・湿度・風を開く'
+  }
+  el('spanMode').onclick = () => {
+    const half = document.body.classList.toggle('half')
+    el('spanMode').textContent = half ? '24時間幅' : '12時間幅'
+    el('scroll').dataset.date = ''
+    render()
+  }
+  el('weekly').onclick = (e) => {
+    const day = e.target.closest('[data-day]')?.dataset.day
+    if (day === undefined) return
+    tab('pressure')
+    el(+day ? 'tomorrow' : 'today').click()
+    window.scrollTo(0, 0)
+  }
+  const light = matchMedia('(prefers-color-scheme: light)')
+  const theme = () =>
+    document.documentElement.classList.toggle(
+      'light',
+      el('scheme').value === 'light' || (el('scheme').value === 'system' && light.matches),
+    )
+  el('scheme').value = store.get('scheme', 'dark')
+  el('scheme').onchange = () => {
+    store.set('scheme', el('scheme').value)
+    theme()
+  }
+  light.addEventListener('change', theme)
+  theme()
+  el('density').value = store.get('density', 'auto')
+  const layout = () => {
+    const mode = el('density').value
+    document.body.classList.toggle('compact', mode === 'compact' || (mode === 'auto' && innerWidth < 960))
+    document.body.classList.toggle('full', mode === 'full')
+    el('scroll').dataset.date = ''
+  }
+  layout()
+  el('density').onchange = () => {
+    store.set('density', el('density').value)
+    layout()
+    tab('pressure')
+    render()
+  }
   el('dock').onclick = (e) => {
     const view = e.target.closest('button')?.dataset.page
     if (!view) return
     el('results').hidden = true
     if (view === 'watch') {
+      document.dispatchEvent(new Event('sora-pause'))
       el('watch').classList.toggle('open')
       el('watch').scrollTop = 0
       updateDock()
@@ -452,13 +663,16 @@ function setup() {
   }
   el('nowButton').onclick = () => {
     el('scroll').dataset.date = ''
+    resetSelection()
     el('today').click()
   }
-  const compact = matchMedia('(max-width: 950px)')
+  const compact = matchMedia('(max-width: 959px)')
   compact.addEventListener('change', () => {
+    layout()
     closeWatch()
     document.body.classList.remove('wide')
-    tab(panel)
+    if (!compact.matches || !['weekly', 'pollen'].includes(document.body.dataset.view)) tab(panel)
+    render()
   })
   let lastWidth = window.innerWidth
   window.addEventListener('resize', () => {
@@ -470,7 +684,11 @@ function setup() {
     }
   })
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeWatch()
+    if (e.key === 'Escape') {
+      closeWatch()
+      reveal(false)
+      document.body.classList.remove('searching')
+    }
   })
 
   document.querySelectorAll('[data-icon]').forEach((n) => (n.innerHTML = icon(n.dataset.icon)))
@@ -483,7 +701,10 @@ function setup() {
     if (e.key === 'ArrowDown') b?.focus()
   }
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('.search,#add')) el('results').hidden = true
+    if (!e.target.closest('.search,#add,#place')) {
+      el('results').hidden = true
+      document.body.classList.remove('searching')
+    }
     const b = e.target.closest('[data-city]')
     if (b) choose(b.dataset.city)
   })
@@ -496,12 +717,21 @@ function setup() {
   }
   el('add').onclick = () => {
     closeWatch()
+    document.body.classList.add('searching')
     el('query').focus()
     search()
   }
   el('watchButton').onclick = () => {
-    if (matchMedia('(max-width: 950px)').matches) el('watch').classList.toggle('open')
+    if (innerWidth < 1280 || document.body.classList.contains('compact')) el('watch').classList.toggle('open')
     else document.body.classList.toggle('hideWatch')
+  }
+  el('watchSwitch').onclick = (e) => {
+    const target = e.target.closest('[data-watch]')?.dataset.watch
+    if (target) {
+      el('watch').dataset.section = target
+      for (const b of el('watchSwitch').children)
+        b.setAttribute('aria-pressed', String(b.dataset.watch === target))
+    }
   }
   el('close').onclick = closeWatch
   el('refresh').onclick = () => select(city, true)
@@ -536,6 +766,7 @@ function setup() {
   el('rail').onclick = (e) => {
     const hash = e.target.closest('a')?.hash
     if (hash === '#main' || hash === '#hourly') tab('pressure')
+    else if (hash === '#life') el('life').open = true
     else if (hash === '#track' || hash === '#radar') {
       e.preventDefault()
       tab(hash.slice(1))
@@ -549,6 +780,7 @@ function setup() {
   }
   for (const [i, k] of ['today', 'tomorrow'].entries())
     el(k).onclick = () => {
+      resetSelection()
       activeDay = i
       el('today').classList.toggle('on', i === 0)
       el('tomorrow').classList.toggle('on', i === 1)
@@ -578,8 +810,12 @@ async function init() {
   select(byId(store.get('selected')) || byId('13201'))
   refreshList()
   let last = Date.now()
-  function tick() {
+  function tick(event) {
     if (document.hidden) return
+    if (event && !warningBusy) warningIssue = '再確認中'
+    refreshSafety()
+    const live = el('liveLine')
+    if (live) live.style.left = ((+jst().slice(11, 13) + Number(jst().slice(14)) / 60) * 100) / 24 + '%'
     if (Date.now() - last >= 15 * 60000) {
       last = Date.now()
       select(city, false)
@@ -588,8 +824,13 @@ async function init() {
       last = Date.now()
       select(city, false)
       refreshList()
-    }
+    } else if (
+      !warningBusy &&
+      (event || Date.now() - lastAlertCheck >= 300000 || Date.now() < lastAlertCheck)
+    )
+      alerts(city, token)
   }
+  window.addEventListener('online', tick)
   setInterval(tick, 60000)
   document.addEventListener('visibilitychange', tick)
 }
@@ -617,6 +858,6 @@ async function registerUpdates() {
     logFailure('オフライン保存', e.message)
   }
 }
-el('version').textContent = 'v' + new URL(import.meta.url).searchParams.get('v')
+el('prefs').textContent = el('version').textContent = 'v' + new URL(import.meta.url).searchParams.get('v')
 registerUpdates()
 init()

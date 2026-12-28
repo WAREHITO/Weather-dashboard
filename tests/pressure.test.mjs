@@ -15,7 +15,8 @@ test('前後6時間の最大変化を時間順に比較し、通常と上昇注�
     ['通常', '上昇注意', 'やや注意', '注意', '警戒'],
   )
   assert.equal(sample().level, 0)
-  assert.equal(sample(1001.99, 1001.99).level, 0)
+  assert.equal(sample(1001.94, 1001.94).level, 0)
+  assert.equal(sample(1001.95, 1001.95).level, 2)
   assert.equal(sample(998).level, 1)
   assert.equal(sample(1000, 1008).level, 1)
   assert.equal(sample(1002).level, 2)
@@ -44,11 +45,13 @@ test('欠測は通常扱いせず、時刻が一部のみそろう場合は目�
   assert.equal(charm(null), '')
   assert.match(pressureSummary(null), /判定できません/)
 })
-test('5種類のイラスト、ステータス名とアドバイスを表示', () => {
+test('5種類のイラスト、気圧ラベルと矢印を表示し、助言を含めない', () => {
   assert.equal(new Set(statuses.map((_, i) => charm(i))).size, 5)
   for (const [i, s] of statuses.entries()) {
     assert.ok(pressureSummary(i).includes(s.name))
-    assert.ok(pressureSummary(i).includes(s.advice))
+    assert.ok(pressureSummary(i).includes('気圧 ' + s.arrow))
+    assert.equal('advice' in s, false)
+    assert.doesNotMatch(pressureSummary(i), /休憩|頭痛|体調|ペース/)
     assert.ok(pressureSummary(i).includes(charm(i)))
   }
 })

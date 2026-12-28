@@ -1,9 +1,9 @@
 export const statuses = [
-  { name: '通常', advice: 'いつもどおりのペースで過ごそう', threshold: '変化が2 hPa未満' },
-  { name: '上昇注意', advice: '気圧が上がるときは、こまめに休憩を', threshold: '2 hPa以上の上昇' },
-  { name: 'やや注意', advice: '疲れる前にひと息つこう', threshold: '2 hPa以上、4 hPa未満の低下' },
-  { name: '注意', advice: '頭が重くなったら、予定にゆとりを', threshold: '4 hPa以上、6 hPa未満の低下' },
-  { name: '警戒', advice: '頭痛やめまいを感じたら、無理せず休もう', threshold: '6 hPa以上の低下' },
+  { name: '通常', arrow: '→', threshold: '変化が2 hPa未満' },
+  { name: '上昇注意', arrow: '↑', threshold: '2 hPa以上の上昇' },
+  { name: 'やや注意', arrow: '↓', threshold: '2 hPa以上、4 hPa未満の低下' },
+  { name: '注意', arrow: '↓↓', threshold: '4 hPa以上、6 hPa未満の低下' },
+  { name: '警戒', arrow: '↓↓↓', threshold: '6 hPa以上の低下' },
 ]
 
 // Sign is chronological even for comparison points preceding the selected hour.
@@ -26,7 +26,7 @@ export function applyPressure(hours) {
         if (j === i || !Number.isFinite(p)) continue
         samples++
         const diff = j < i ? r.pressure - p : p - r.pressure
-        const next = Math.round(diff * 1000) / 1000
+        const next = (Math.sign(diff) * Math.round(Math.abs(diff) * 10 + 1e-9)) / 10
         // On a tie, keep the fall, which carries the stronger status.
         if (delta === null || Math.abs(next) > Math.abs(delta) || next === -Math.abs(delta)) delta = next
       }
@@ -74,5 +74,5 @@ export function pressureSummary(level, partial = false) {
   const status = statuses[level]
   if (!status) return '<span class="pressureSummary missing">気圧の変化を判定できません</span>'
   return `<span class="pressureSummary pressure-${level}">${charm(level)}
-    <b>${status.name}${partial ? '*' : ''}</b><span>${status.advice}</span></span>`
+    <b>気圧 ${status.arrow} ${status.name}${partial ? '*' : ''}</b></span>`
 }

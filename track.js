@@ -1,6 +1,6 @@
-import { meteo } from './meteo.js?v=3.4'
-import { el, fmt, request, failureReason, escapeText as esc } from './shared.js?v=3.4'
-import { valid, hour, addHours, models, modelUrl, weightedMedian } from './weather.js?v=3.4'
+import { meteo } from './meteo.js?v=4.0'
+import { el, fmt, request, failureReason, escapeText as esc } from './shared.js?v=4.0'
+import { valid, jst, hour, addHours, models, modelUrl, weightedMedian } from './weather.js?v=4.0'
 
 const side = 7,
   center = 24
@@ -160,6 +160,20 @@ let playback,
   version = 0,
   scale = 25
 const saved = new Map()
+function pauseTrack() {
+  clearInterval(playback)
+  if (el('play')) el('play').textContent = '▶ 再生'
+}
+function lockTrack() {
+  if (el('play')) el('play').disabled = document.body.classList.contains('hasWarnings')
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('sora-pause', pauseTrack)
+  document.addEventListener('sora-safety', lockTrack)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseTrack()
+  })
+}
 export function stopTrack() {
   clearInterval(playback)
   version++
@@ -190,7 +204,7 @@ export async function showTrack(city, cities, status, force = false, initialHour
           ),
       request(new URL('./coast.json', location.href).href, (d) => d),
     ])
-    saved.set(cacheKey, { data, start })
+    saved.set(cacheKey, { data, start, at: use ? cached.at : Date.now() })
     if (saved.size > 10) saved.delete(saved.keys().next().value)
     if (ticket !== version) return
     status(data.some((f) => f.values.some((v) => !valid(v.rain) || !valid(v.snow))) ? '一部欠測' : '取得済み')
@@ -203,12 +217,17 @@ export async function showTrack(city, cities, status, force = false, initialHour
   let h = initialHour,
     k = initialKind,
     point = center
-  root.innerHTML = `<div class="pathbar"><button id="rain">雨雲</button><button id="snow">雪雲</button><button id="zoom">${step === 25 ? '詳細 5 kmへ' : '広域 25 kmへ'}</button><button id="home">中心へ</button><span class="space"></span><b id="future"></b></div>
- <div class="mapCols"><div><div id="mapBox"></div><div id="scale"></div><div class="pathbar"><button id="play">▶ 再生</button><input type="range" id="slider" aria-label="何時間先" min="0" max="24" value="0"><span>+24h</span></div></div>
+  const stamp = (t) => t.slice(5).replace('-', '/').replace('T', ' ')
+  root.innerHTML = `<div class="receipt">予測の起点 ${stamp(start)}　${stamp(jst(saved.get(cacheKey).at))} 取得</div><div class="pathbar"><button id="rain">雨雲</button><button id="snow">雪雲</button><button id="zoom">${step === 25 ? '詳細 5 kmへ' : '広域 25 kmへ'}</button><button id="home">中心へ</button><span class="space"></span><b id="future"></b></div>
+ <div class="mapCols"><div><div id="mapBox"></div><div id="scale"></div><div class="pathbar"><button id="play">▶ 再生</button><button id="tBack" aria-label="１時間前">‹</button><input type="range" id="slider" aria-label="何時間先" min="0" max="24" value="0"><button id="tNext" aria-label="１時間先">›</button></div></div>
  <div id="amount"></div></div>
  <p>1マス約${step} km　黄色は選択地点、矢印は移動予測、斜線は欠測</p>`
   function paint() {
     el('slider').value = h
+    el('tBack').disabled = h === 0
+    el('tNext').disabled = h === 24
+    el('slider').setAttribute('aria-valuetext', stamp(data[h].time))
+    lockTrack()
     el('rain').classList.toggle('on', k === 0)
     el('snow').classList.toggle('on', k === 1)
     el('future').textContent = (h ? '+' + h + 'h' : '現在') + '　' + data[h].time.slice(5).replace('T', ' ')
@@ -253,11 +272,23 @@ export async function showTrack(city, cities, status, force = false, initialHour
     if (delta < 0 || delta + chosen.offsetHeight > list.clientHeight)
       list.scrollTop += delta - list.clientHeight / 2
   }
+  el('tBack').onclick = () => {
+    pauseTrack()
+    h--
+    paint()
+  }
+  el('tNext').onclick = () => {
+    pauseTrack()
+    h++
+    paint()
+  }
   el('slider').oninput = (e) => {
+    pauseTrack()
     h = +e.target.value
     paint()
   }
   el('play').onclick = (e) => {
+    if (document.body.classList.contains('hasWarnings')) return
     if (e.target.textContent.startsWith('▶')) {
       e.target.textContent = 'Ⅱ 停止'
       playback = setInterval(() => {
@@ -279,6 +310,7 @@ export async function showTrack(city, cities, status, force = false, initialHour
   el('amount').onclick = (e) => {
     const b = e.target.closest('button')
     if (b) {
+      pauseTrack()
       h = +b.dataset.hour
       paint()
     }

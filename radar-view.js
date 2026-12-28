@@ -1,5 +1,5 @@
-import { el, request, failureReason } from './shared.js?v=3.4'
-import { icon } from './icons.js?v=3.4'
+import { el, request, failureReason } from './shared.js?v=4.0'
+import { icon } from './icons.js?v=4.0'
 import {
   catalogs,
   parseTimes,
@@ -11,10 +11,11 @@ import {
   project,
   viewport,
   palette,
-} from './radar.js?v=3.4'
+} from './radar.js?v=4.0'
 
+import { jst } from './weather.js?v=4.0'
 const markup = `
-<div class="radarMap">
+<div id="radarReceipt" class="receipt"></div><div class="radarMap">
   <canvas id="rainMap" aria-label="気象庁の雨雲レーダー。ドラッグまたは矢印キーで移動" tabindex="0"></canvas>
   <div class="radarClock"><b id="rType"></b><time id="rTime"></time><small id="rBase"></small></div>
   <div class="radarTools">
@@ -107,20 +108,25 @@ export async function showRadar(city, cities, status) {
   function view() {
     return viewport(center, zoom, canvas.clientWidth, canvas.clientHeight)
   }
+  document.addEventListener('sora-pause', stop, { signal: events.signal })
+  document.addEventListener('sora-safety', updateButtons, { signal: events.signal })
   function updateButtons() {
     el('rMinus').disabled = zoom <= 6
     el('rPlus').disabled = zoom >= 12
     el('rBack').disabled = index === 0
     el('rNext').disabled = index === frames.length - 1
     el('rNow').disabled = latest < 0
-    play.disabled = slider.disabled = frames.length < 2
+    slider.disabled = frames.length < 2
+    play.disabled = slider.disabled || document.body.classList.contains('hasWarnings')
   }
   function stamp(i) {
     const row = frames[i]
     el('rType').textContent = row.minutes ? '予測' : '実況'
     el('rType').classList.toggle('future', row.minutes > 0)
     el('rTime').textContent = row.time.slice(5).replace('-', '/').replace('T', ' ')
-    el('rBase').textContent = row.minutes ? row.issued.slice(11) + ' 基準 ・ ' + row.minutes + '分先' : ''
+    el('rBase').textContent = row.minutes
+      ? row.issued.slice(5).replace('-', '/').replace('T', ' ') + ' 基準 ・ ' + row.minutes + '分先'
+      : ''
     slider.value = i
     slider.setAttribute('aria-valuetext', row.time.replace('T', ' ') + (row.minutes ? ' 予測' : ' 実況'))
   }
@@ -190,6 +196,8 @@ export async function showRadar(city, cities, status) {
     return
   }
   for (const b of controls) b.disabled = false
+  el('radarReceipt').textContent =
+    '気象庁　配信時刻一覧 ' + jst().slice(5).replace('-', '/').replace('T', ' ') + ' 取得'
   slider.max = frames.length - 1
   const label = (i) => frames[i].time.slice(11)
   el('rStart').textContent = label(0)
@@ -211,6 +219,7 @@ export async function showRadar(city, cities, status) {
     else go(latest)
   }
   play.onclick = () => {
+    if (document.body.classList.contains('hasWarnings')) return
     if (playing) {
       stop()
       if (!loaded) go(index)

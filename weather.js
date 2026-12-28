@@ -1,4 +1,4 @@
-import { applyPressure } from './pressure.js?v=3.4'
+import { applyPressure } from './pressure.js?v=4.0'
 export const models = ['jma_msm', 'jma_gsm', 'ecmwf_ifs025', 'gfs_seamless', 'icon_seamless']
 export const names = ['MSM', 'GSM', 'ECMWF', 'GFS', 'ICON']
 export const valid = Number.isFinite
@@ -121,6 +121,9 @@ export function blend(rows) {
     out[k] = weightedMedian(get(k))
   }
   const p = get('prob').slice(2).filter(valid)
+  const amounts = get('rain').filter(valid)
+  out.rainSources = amounts.length
+  out.rainVotes = amounts.filter((x) => x > 0.1).length
   out.prob = mean(p)
   out.probCount = p.length
   out.uv = max(get('uv').filter(valid))
@@ -152,7 +155,18 @@ export function days(data, day) {
   for (let i = -1; i < 7; i++) {
     const rows = Array.from({ length: 24 }, (_, h) => {
       const time = addHours(start, i * 24 + h)
-      return index.get(time) || { time }
+      // Open-Meteo timestamps accumulation and probability at the END of the hour.
+      // Keep raw caches intact across upgrades. Only project interval fields for display.
+      const next = index.get(addHours(time, 1))
+      return {
+        time,
+        ...index.get(time),
+        rain: next?.rain ?? null,
+        prob: next?.prob ?? null,
+        probCount: next?.probCount ?? 0,
+        rainSources: next?.rainSources,
+        rainVotes: next?.rainVotes,
+      }
     })
     const date = rows[0].time.slice(0, 10)
     const values = (k) => rows.map((r) => r[k]).filter(valid)
@@ -238,16 +252,16 @@ export function wind(deg) {
     : '—'
 }
 
-const warningNames = {
+export const warningNames = {
   '02': '暴風雪警報',
-  '03': 'レベル3大雨警報',
+  '03': 'レベル３大雨警報',
   '04': '洪水警報',
   '05': '暴風警報',
   '06': '大雪警報',
   '07': '波浪警報',
-  '08': 'レベル3高潮警報',
-  '09': 'レベル3土砂災害警報',
-  10: 'レベル2大雨注意報',
+  '08': 'レベル３高潮警報',
+  '09': 'レベル３土砂災害警報',
+  10: 'レベル２大雨注意報',
   12: '大雪注意報',
   13: '風雪注意報',
   14: '雷注意報',
@@ -255,7 +269,7 @@ const warningNames = {
   16: '波浪注意報',
   17: '融雪注意報',
   18: '洪水注意報',
-  19: 'レベル2高潮注意報',
+  19: 'レベル２高潮注意報',
   20: '濃霧注意報',
   21: '乾燥注意報',
   22: 'なだれ注意報',
@@ -263,17 +277,18 @@ const warningNames = {
   24: '霜注意報',
   25: '着氷注意報',
   26: '着雪注意報',
-  29: 'レベル2土砂災害注意報',
+  27: 'その他の注意報',
+  29: 'レベル２土砂災害注意報',
   32: '暴風雪特別警報',
-  33: 'レベル5大雨特別警報',
+  33: 'レベル５大雨特別警報',
   35: '暴風特別警報',
   36: '大雪特別警報',
   37: '波浪特別警報',
-  38: 'レベル5高潮特別警報',
-  39: 'レベル5土砂災害特別警報',
-  43: 'レベル4大雨危険警報',
-  48: 'レベル4高潮危険警報',
-  49: 'レベル4土砂災害危険警報',
+  38: 'レベル５高潮特別警報',
+  39: 'レベル５土砂災害特別警報',
+  43: 'レベル４大雨危険警報',
+  48: 'レベル４高潮危険警報',
+  49: 'レベル４土砂災害危険警報',
 }
 export function warnings(data, areas) {
   const newest = new Map()

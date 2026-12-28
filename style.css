@@ -747,7 +747,7 @@ header button.brand {
     grid-template-columns: 1fr 1fr;
   }
 }
-@media (max-width: 950px) {
+@media (max-width: 959px) {
   .layout,
   body.hideWatch .layout,
   body.wide .layout {
@@ -986,7 +986,7 @@ header button.brand {
     gap: 0;
   }
 }
-@media (max-width: 950px) {
+@media (max-width: 959px) {
   #mini {
     display: flex;
     align-items: center;

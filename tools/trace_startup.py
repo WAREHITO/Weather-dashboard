@@ -58,9 +58,7 @@ def trace(page, url):
 
     def begin(req):
         parsed = urlsplit(req.url)
-        if parsed.hostname not in (METEO, "www.jma.go.jp"):
-            return
-        record = dict(url=req.url, start_ms=elapsed())
+        record = dict(url=req.url, start_ms=elapsed(), source="worker" if req.service_worker else "page")
         active[req] = record
         result["requests"].append(record)
         if parsed.hostname == METEO:
@@ -78,10 +76,11 @@ def trace(page, url):
             if req.failure:
                 record["failure"] = req.failure
 
-    page.on("request", begin)
-    page.on("response", response)
-    page.on("requestfinished", finish)
-    page.on("requestfailed", finish)
+    page.context.on("request", begin)
+    page.context.on("response", response)
+    page.context.on("requestfinished", finish)
+    page.context.on("requestfailed", finish)
+    page.on("pageerror", lambda err: result.setdefault("errors", []).append(str(err)))
     try:
         result["page_http"] = page.goto(url, wait_until="domcontentloaded").status
         page.wait_for_function("""window.soraStatus && new Set(soraStatus().map(r=>r.city)).size >= 2 &&
@@ -90,6 +89,8 @@ def trace(page, url):
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(1500)  # Also catch an accidental second launch when a worker takes control.
         result["version"] = page.evaluate("document.querySelector('#version')?.textContent.trim() || null")
+        result["summary"] = page.locator("#bulletin").inner_text()
+        result["sources"] = page.evaluate("soraStatus()")
     except Error as exc:
         result["error"] = str(exc).splitlines()[0]
     return result

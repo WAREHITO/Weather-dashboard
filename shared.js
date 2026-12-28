@@ -1,4 +1,4 @@
-import { valid } from './weather.js?v=4.0'
+import { valid } from './weather.js?v=4.1'
 export const el = (id) => document.getElementById(id)
 export const fmt = (x, n = 0) => (valid(x) ? x.toFixed(n) : '—')
 export const signed = (x) => (valid(x) ? (x > 0 ? '+' : '') + fmt(x, 1) : '—')
@@ -9,12 +9,12 @@ export function dateLabel(d) {
   const t = new Date(d + 'T00:00Z')
   return t.getUTCMonth() + 1 + '/' + t.getUTCDate() + ' (' + '日月火水木金土'[t.getUTCDay()] + ')'
 }
-export async function request(url, parse, isText = false) {
+export async function request(url, parse, isText = false, timeoutMs = 18000) {
   let response
   try {
     response = await fetch(url, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(18000),
+      signal: AbortSignal.timeout(timeoutMs),
       credentials: 'omit',
     })
     if (!response.ok) {
@@ -31,7 +31,13 @@ export async function request(url, parse, isText = false) {
     return parse(isText ? await response.text() : await response.json())
   } catch (e) {
     const status = response?.status
-    const message = [url, status && 'HTTP ' + status, e.message || String(e)].filter(Boolean).join(' ｜ ')
+    const message = [
+      url,
+      status && 'HTTP ' + status,
+      e.name === 'TimeoutError' ? '通信タイムアウト' : e.message || String(e),
+    ]
+      .filter(Boolean)
+      .join(' ｜ ')
     throw Object.assign(Error(message), { status, retryAfter: response?.headers.get('retry-after') })
   }
 }

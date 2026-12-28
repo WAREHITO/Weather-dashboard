@@ -1,8 +1,8 @@
-import { el, fmt, signed, tone, dateLabel } from './shared.js?v=4.0'
-import { valid, wind, jst } from './weather.js?v=4.0'
-import { weather, icon } from './icons.js?v=4.0'
-import { statuses, charm, pressureSummary } from './pressure.js?v=4.0'
-import { segments, interval } from './decision.js?v=4.0'
+import { el, fmt, signed, tone, dateLabel } from './shared.js?v=4.1'
+import { valid, wind, jst } from './weather.js?v=4.1'
+import { weather, icon } from './icons.js?v=4.1'
+import { statuses, charm, pressureSummary } from './pressure.js?v=4.1'
+import { segments, interval } from './decision.js?v=4.1'
 
 const dataRows = [
   ['天気', '', (r) => weather(r.code, r.night, 24).pic],
@@ -17,14 +17,32 @@ const dataRows = [
 function band(g) {
   const s = statuses[g.level],
     count = g.end - g.start
-  if (!s) return '<div style="grid-column:span ' + count + '" class="band unknown"><span>不明</span></div>'
-  const label = '気圧 ' + s.name + (g.partial ? '*' : '')
-  return `<div class="band pressure-${g.level} ${count === 1 ? 'single' : count === 2 ? 'pair' : ''}" style="grid-column:span ${count}" aria-label="${g.start}時から${g.end}時まで ${label}">
- <span>${charm(g.level)}<b>${s.arrow}</b><strong><small>${count > 2 ? g.start + '時〜 ' : ''}気圧</small>${count === 1 && s.name.length === 4 ? s.name.slice(0, 2) + '<span>' + s.name.slice(2) + '</span>' : s.name}${g.partial ? '*' : ''}</strong></span></div>`
+  const style = `grid-column:span ${count}`
+  if (!s) return `<div style="${style}" class="band unknown"><span>不明</span></div>`
+  const stage = s.name + (g.partial ? '*' : '')
+  return `<div class="band pressure-${g.level} ${count <= 2 ? 'short' : ''} ${count === 1 ? 'single' : ''}" style="${style}" data-start="${g.start}" aria-label="${g.start}時から${g.end}時まで 気圧 ${stage}">
+  <span><span class="symbol">${charm(g.level)}<b>${s.arrow}</b></span><strong><small>${g.start}時〜</small>気圧 <span>${stage}</span></strong></span></div>`
 }
+
+// Place boundaries at the same fractional positions as the hourly grid.
+// Midnight needs the previous day's last sample. Do not infer a start through gaps.
+function onset(g, rows, previousHour) {
+  const previous = g.start === 0 ? previousHour : rows[g.start - 1]
+  if (
+    !statuses[g.level] ||
+    !statuses[previous?.level] ||
+    previous.level === g.level ||
+    previous.incomplete ||
+    rows[g.start].incomplete
+  )
+    return ''
+  const name = statuses[g.level].name
+  return `<div class="onset ${g.end - g.start === 1 ? 'single' : ''}" data-start="${g.start}" style="left:${(g.start * 100) / 24}%;width:${((g.end - g.start) * 100) / 24}%"><b>${g.start}時<span>気圧 <span>${name}</span></span></b></div>`
+}
+
 function pressureGuide() {
   return (
-    '<details class="pressureGuide"><summary>気圧変化の区分</summary><p>各正時とその前後６時間の最大差</p>' +
+    '<details class="pressureGuide"><summary>気圧変化の区分</summary><p>各正時と前後6時間の各正時を比較。時間順の差を0.1 hPa単位に丸め、変化幅が最大のものを採用します。同幅なら低下を優先します。</p>' +
     statuses
       .map((s, i) => '<div>' + pressureSummary(i) + '<small>' + s.threshold + '</small></div>')
       .join('') +
@@ -49,20 +67,35 @@ export function chart(day, now, selected, comparison = []) {
     grid = el('grid')
   const compact = document.body.classList.contains('compact')
   const width = scroll.clientWidth - parseFloat(getComputedStyle(grid).getPropertyValue('--label'))
-  const minWidth = 48
+  const groups = segments(rows)
+  const transitions = groups.map((g) => onset(g, rows, day.previousHour)).join('')
+  // Expand every column equally so single-hour labels fit without distorting time.
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const minWidth = Math.ceil(
+    Math.max(
+      48,
+      ...groups.map((g) => {
+        const letters = (statuses[g.level]?.name.length || 0) + (g.partial ? 1 : 0)
+        return g.end - g.start === 1
+          ? rem * Math.max(3.5, letters * 0.875 + 0.6)
+          : (rem * (letters * 0.875 + 3.1)) / (g.end - g.start)
+      }),
+    ),
+  )
   const count = Math.max(
     1,
     Math.min(document.body.classList.contains('half') ? 12 : 24, Math.floor(width / minWidth)),
   )
   grid.style.width = 'calc(var(--label) + ' + 24 * Math.max(minWidth, width / count) + 'px)'
-  const height = document.body.classList.contains('wide') ? 320 : compact ? 160 : 244
+  const top = transitions ? Math.ceil(rem * (groups.some((g) => g.end - g.start === 1) ? 3.8 : 2.8)) : 0
+  const height = (document.body.classList.contains('wide') ? 320 : compact ? 160 : 244) + top
   const pressures = rows.map((r) => r.pressure).filter(valid)
   const lo = Math.min(...pressures, ...comparison),
     hi = Math.max(...pressures, ...comparison)
   const step = [1, 2, 3, 5, 10, 20, 50].find((v) => hi - lo <= 5 * v) || 50
   const base = pressures.length ? Math.round((lo + hi) / 2) - 3 * step : 0
   const x = (i) => (100 * i) / 24
-  const y = (p) => height - 16 - ((height - 32) * (p - base)) / (6 * step)
+  const y = (p) => height - 16 - ((height - top - 32) * (p - base)) / (6 * step)
   const line = (x1, x2, y1, y2) =>
     `<line x1="${x1}%" x2="${x2}%" y1="${y1}" y2="${y2}" stroke="var(--grid)"/>`
   let svg = '',
@@ -75,7 +108,7 @@ export function chart(day, now, selected, comparison = []) {
     if (pressures.length) tags += '<span style="top:' + (100 * y(p)) / height + '%">' + fmt(p) + '</span>'
   }
   rows.forEach((r, i) => {
-    svg += line(x(i), x(i), 0, height)
+    svg += line(x(i), x(i), top, height)
     if (!valid(r.pressure)) return
     path += (valid(rows[i - 1]?.pressure) ? 'L' : 'M') + x(i) + ' ' + y(r.pressure) + ' '
     if (!valid(rows[i - 1]?.pressure) && !valid(rows[i + 1]?.pressure))
@@ -86,14 +119,26 @@ export function chart(day, now, selected, comparison = []) {
   const marks =
     here < 0
       ? ''
-      : `<div id="liveLine" style="left:${x(here + Number(jst().slice(14)) / 60)}%"><b>現在</b></div>`
-  grid.innerHTML = `<div class="graph"><div class="area" style="height:${height}px"><svg aria-hidden="true" width="100%" height="${height}">
+      : `<div id="liveLine" class="${here === 23 ? 'end' : ''}" style="left:${x(here + Number(jst().slice(14)) / 60)}%"><b>現在</b></div>`
+  grid.innerHTML = `<div class="graph"><div class="area" style="height:${height}px;--onset-top:${top}px"><svg aria-hidden="true" width="100%" height="${height}">
  ${svg}<svg width="100%" height="${height}" viewBox="0 0 100 ${height}" preserveAspectRatio="none">
  <path d="${path}" fill="none" stroke="var(--line)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>${dots}</svg>
- ${marks}<div id="cross"><b></b></div><i class="point" hidden></i>${pressures.length ? '' : '<span class="empty">気圧データなし</span>'}</div><div class="axis" aria-label="気圧 hPa">${tags}</div></div>
- <div class="row bands"><div class="label">気圧<br>変化</div>${segments(rows).map(band).join('')}</div>
+ ${transitions}${marks}<div id="cross"><b></b></div><i class="point" hidden></i>${pressures.length ? '' : '<span class="empty">気圧データなし</span>'}</div><div class="axis" aria-label="気圧 hPa">${tags}</div></div>
+ <div class="row bands"><div class="label">気圧<br>変化</div>${groups.map(band).join('')}</div>
  <div class="row times" id="hourly"><div class="label">時刻 JST</div>${col((r, i) => '<button aria-label="' + r.time.replace('T', ' ') + ' を選択">' + i + '時</button>')}</div>
  ${dataRows.map(([name, unit, fn], j) => '<div class="row ' + (j > 2 ? 'extra' : '') + '"><div class="label">' + name + '<small>' + unit + '</small></div>' + col(fn) + '</div>').join('')}`
+  // Hide partial callouts at the scroll edges, retaining their boundary lines.
+  const labels = grid.querySelectorAll('.onset b')
+  const align = () => {
+    const boundary = grid.querySelector('.axis').getBoundingClientRect().right
+    const edge = scroll.getBoundingClientRect().right
+    const visible = [...labels].map((label) => {
+      const box = label.getBoundingClientRect()
+      return box.left >= boundary - 1 && box.right <= edge + 1
+    })
+    labels.forEach((label, i) => (label.style.visibility = visible[i] ? 'visible' : 'hidden'))
+  }
+  scroll.onscroll = align
   const opened = el('readout').querySelector('details')?.open
   el('readout').innerHTML =
     '<div class="fine">降水確率・雨量は各時刻から１時間　* 一部欠測</div>' + pressureGuide()
@@ -107,6 +152,7 @@ export function chart(day, now, selected, comparison = []) {
       wx = weather(r.code, r.night)
     const cross = el('cross')
     cross.style.left = x(i) + '%'
+    cross.classList.toggle('end', i === 23)
     const point = grid.querySelector('.point')
     point.hidden = !valid(r.pressure) || (i === here && indexOfLock() < 0)
     if (!point.hidden) {
@@ -198,10 +244,11 @@ export function chart(day, now, selected, comparison = []) {
   if (scroll.clientWidth && scroll.dataset.date !== day.date) {
     scroll.dataset.date = day.date
     scroll.scrollLeft =
-      (Math.max(0, active - (compact ? 1 : Math.floor(count * 0.27))) *
+      (Math.max(0, active - (compact ? Number(count > 3) : Math.floor(count * 0.27))) *
         grid.querySelector('.area').clientWidth) /
       24
   }
+  align()
 }
 export function week(days) {
   const root = el('weekly')

@@ -424,7 +424,7 @@ body.wide .layout {
 }
 #cross b {
   bottom: auto;
-  top: 4px;
+  top: calc(var(--onset-top) + 4px);
 }
 #readout {
   display: flex;
@@ -942,26 +942,6 @@ details[open] > summary .weekDate:before {
   transform: translate(-50%, -50%);
   z-index: 2;
 }
-#grid .band.single strong {
-  word-break: normal;
-  line-height: 1.24;
-}
-#grid .band.single strong small {
-  margin-bottom: 1px;
-}
-#grid .band.pair strong small {
-  display: block;
-}
-#grid .band.single strong span {
-  display: block;
-}
-#grid .band.single > span {
-  padding: 4px 1px;
-  align-content: center;
-}
-.band b {
-  font-family: system-ui, sans-serif;
-}
 #grid .row {
   grid-template-columns: var(--label) repeat(24, minmax(0, 1fr));
 }
@@ -1072,21 +1052,6 @@ details[open] > summary .weekDate:before {
 #watch #station {
   margin: 0;
 }
-#grid .band.single strong {
-  line-height: 1.15;
-}
-#grid .band.single > span {
-  padding-block: 2px;
-}
-.compact .band:not(.single) > span {
-  max-width: 116px;
-  gap: 3px;
-  padding: 4px;
-}
-.compact .band:not(.single) .charm {
-  width: 23px;
-  height: 26px;
-}
 @media (min-width: 960px) and (max-width: 1279px) {
   #watchSwitch {
     display: flex;
@@ -1104,47 +1069,6 @@ details[open] > summary .weekDate:before {
   #watch[data-section='places'] :is(#compare, #detail, #observations) {
     display: none;
   }
-}
-#grid .band b {
-  white-space: nowrap;
-}
-#grid .band small {
-  white-space: nowrap;
-}
-.compact #grid .band:not(.single):not(.pair) > span {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 1px 5px;
-  align-content: center;
-  width: 102px;
-}
-.compact #grid .band:not(.single):not(.pair) strong {
-  grid-column: 1/-1;
-}
-.compact #grid .band:not(.single):not(.pair) .charm {
-  justify-self: end;
-}
-.compact #grid .band:not(.single):not(.pair) b {
-  justify-self: start;
-}
-.compact #grid .band {
-  min-height: 72px;
-}
-#grid .band.single > span {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 1px;
-}
-#grid .band.single strong {
-  grid-column: 1/-1;
-}
-#grid .band.single .charm {
-  width: 17px;
-  height: 20px;
-}
-#grid .band.single b {
-  font-size: 0.75rem;
-  letter-spacing: -0.18em;
 }
 #reports p,
 #main p,
@@ -1170,4 +1094,36 @@ details[open] > summary .weekDate:before {
   #main .action {
     margin-top: 6px;
   }
+}
+
+:root {
+  --onset: #ffbb79;
+}
+:root.light {
+  --onset: #904500;
+}
+#liveLine,
+#cross {
+  top: var(--onset-top);
+}
+#liveLine {
+  transform: translateX(-1px);
+}
+#liveLine.end b,
+#cross.end b {
+  left: auto;
+  right: 4px;
+}
+#grid .onset {
+  z-index: 1;
+}
+#grid .onset b {
+  background: var(--panel);
+}
+#grid .area .point {
+  z-index: 3;
+}
+#grid #cross,
+#grid #liveLine {
+  z-index: 2;
 }

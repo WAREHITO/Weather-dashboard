@@ -719,8 +719,26 @@ header button.brand {
   width: 75%;
   max-width: 16px;
 }
-.bars .focus {
-  background: #374364;
+.bars button,
+.bars button:hover {
+  position: relative;
+  background: transparent;
+}
+.bars button[aria-pressed='true']::after,
+.bars button:hover::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -7px;
+  border-inline: 5px solid transparent;
+  border-bottom: 6px solid var(--muted);
+}
+.bars button[aria-pressed='true']::after {
+  border-bottom-color: var(--accent);
+}
+#amount .ticks {
+  padding-top: 8px;
 }
 .ticks {
   color: var(--muted);

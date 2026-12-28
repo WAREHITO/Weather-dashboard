@@ -67,3 +67,12 @@ test('日をまたぐ急低下と上昇の両方がある日は週間予報で�
   assert.equal(first.level, 4)
   assert.equal(second.level, 0)
 })
+test('G02は3時間で4 hPa低下なら注意、24時間で12 hPaの一様低下ならやや注意', () => {
+  const rows = Array.from({ length: 25 }, (_, i) => ({ pressure: 1018 - i * 0.5 }))
+  assert.equal(applyPressure(rows)[12].level, 2)
+  rows.forEach((r) => (r.pressure = 1010))
+  rows[15].pressure = 1006
+  assert.equal(applyPressure(rows)[12].level, 3)
+  rows[18].pressure = 1004
+  assert.equal(applyPressure(rows)[12].level, 4)
+})

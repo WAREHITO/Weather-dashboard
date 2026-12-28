@@ -1,4 +1,4 @@
-import { applyPressure } from './pressure.js?v=4.0'
+import { applyPressure } from './pressure.js?v=4.1'
 export const models = ['jma_msm', 'jma_gsm', 'ecmwf_ifs025', 'gfs_seamless', 'icon_seamless']
 export const names = ['MSM', 'GSM', 'ECMWF', 'GFS', 'ICON']
 export const valid = Number.isFinite
@@ -175,6 +175,7 @@ export function days(data, day) {
     const code = max(values('code'))
     list.push({
       date,
+      previousHour: index.get(addHours(rows[0].time, -1)),
       rows,
       high,
       low: min(values('temp')),

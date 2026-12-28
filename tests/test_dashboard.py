@@ -15,6 +15,8 @@ def check(browser):
         url=urlsplit(route.request.url)
         if url.hostname=="localhost" and url.path.startswith(PREFIX):
             return route.fulfill(path=ROOT/(url.path[len(PREFIX):] or "index.html"))
+        if url.hostname=="wxtech.weathernews.com":
+            return route.fulfill(status=404,json={"errors":[{"message":"data does not exist"}]},headers=CORS)
         if url.hostname=="www.jma.go.jp":
             if "warning/" in url.path:
                 data=[]
@@ -35,6 +37,10 @@ def check(browser):
         if url.hostname=="api.open-meteo.com":
             grid="," in parse_qs(url.query)["latitude"][0]
             d=meteo_data(grid)
+            if grid:
+                for name,values in d[0]['hourly'].items():
+                    if name.startswith(('rain_','precipitation_')):
+                        values[:]=[0.0]*len(values)
             if not grid:
                 for k,v in d["hourly"].items():
                     if k.startswith("pressure_msl"):
@@ -62,6 +68,27 @@ def check(browser):
     for w in [390,320,430,1440,390]:
         page.set_viewport_size({"width":w,"height":920 if w>900 else 844})
         shot('m'+str(w))
+    # Exact widths from the field report, plus consecutive single-hour changes.
+    page.evaluate("""async () => {
+      const {chart}=await import(document.querySelector('script[type=module]').src.replace('app.js','chart.js'))
+      const rows=Array.from({length:24},(_,h)=>({time:'2026-06-01T'+String(h).padStart(2,'0')+':00',
+        pressure:1010+h/5,code:1,level:h<14?2:h===14?1:h===15?4:h===16?3:h<19?0:h<23?1:0}))
+      chart({date:'2026-06-01',rows,previousHour:{level:2}},rows[10].time,()=>{})
+    }""")
+    expect(loc('.onset')).to_have_count(6)
+    for h in (14,15,16,17,19,23):
+        band=loc(f'.band[data-start="{h}"]')
+        expect(band.locator('small')).to_have_text(f"{h}時〜")
+        expect(band.locator('.charm')).to_have_count(1)
+        assert band.evaluate("""b=>{
+           const line=document.querySelector('.onset[data-start="'+b.dataset.start+'"]')
+           return Math.abs(b.getBoundingClientRect().left-line.getBoundingClientRect().left)<1 &&
+             b.scrollWidth<=b.clientWidth+1 && line.scrollWidth<=line.clientWidth+1 &&
+             line.querySelector('b').offsetHeight<=parseFloat(getComputedStyle(line).getPropertyValue('--onset-top'))
+        }"""),h
+    if out:=os.getenv('CAPTURE'):
+        loc('#scroll').evaluate('e=>e.scrollLeft=e.scrollWidth')
+        loc('#scroll').screenshot(path=out+'/last-hour.png')
     page.click('#dock [data-page=weekly]')
     expect(loc('.weekList summary')).to_have_count(7)
     expect(loc('#overview')).to_be_hidden()
@@ -72,6 +99,12 @@ def check(browser):
     for button,slider in [('#rPlay','#rSlider'),('#play','#slider')]:
         if button=='#play':page.click('#trackTab')
         expect(loc(button)).to_be_enabled()
+        if button=='#play':
+            assert loc('.bars button').evaluate_all('''buttons=>buttons.length===25 &&
+              buttons.every(b=>b.firstElementChild.getBoundingClientRect().height===0 &&
+              getComputedStyle(b).backgroundColor==='rgba(0, 0, 0, 0)')''')
+            page.click('#tNext')
+            expect(loc('.bars [aria-pressed=true]')).to_have_attribute('data-hour','1')
         shot(button[1:])
         if button=="#rPlay": expect(loc("#rErrors")).to_be_hidden()
         page.click(button)

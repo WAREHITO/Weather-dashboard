@@ -54,70 +54,103 @@
 .pressureGuide > p {
   padding: 4px 0;
 }
+
 .band {
   background: var(--status);
   color: #081421;
   box-shadow: inset 0 0 0 1px #081421;
-  min-height: 60px;
+  min-height: 62px;
   min-width: 0;
-  overflow: clip;
 }
 .band > span {
   position: sticky;
   left: var(--label);
-  width: fit-content;
-  max-width: 100%;
-  min-height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 3px 8px;
+  width: fit-content;
+  min-height: 100%;
+  gap: 6px;
+  padding: 4px 8px;
   font-size: 0.875rem;
   text-align: center;
-}
-.band strong {
-  display: grid;
-  line-height: 1.25;
-}
-.band small {
-  font-weight: 550;
-  font-size: inherit;
-}
-.band b {
-  letter-spacing: -0.12em;
+  line-height: 1.3;
 }
 .band.unknown {
   color: var(--muted);
 }
-.band.pair > span,
-.band.single > span {
-  flex-wrap: wrap;
-  gap: 0 3px;
-  padding: 3px 1px;
+.band .symbol {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
-.band.pair .charm,
-.band.single .charm {
-  width: 20px;
-  height: 23px;
+.band b {
+  letter-spacing: -0.09em;
+  font-family: system-ui, sans-serif;
 }
-.band.single strong,
-.band.pair strong {
-  width: 100%;
+.band strong,
+.band b {
+  white-space: nowrap;
+}
+.band strong small {
+  display: block;
+  font-size: inherit;
+  color: inherit;
+  font-weight: 550;
+}
+.band.short > span,
+.compact .band > span {
+  flex-direction: column;
+  padding: 4px 3px;
+  gap: 2px;
+}
+.band.short .charm,
+.compact .band .charm {
+  width: 22px;
+  height: 25px;
+}
+.onset {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  border-left: 2px solid var(--onset);
+  color: var(--onset);
+  font-size: 0.875rem;
+  line-height: 1.28;
+}
+.onset::before {
+  content: '';
+  position: absolute;
+  top: var(--onset-top);
+  left: -1px;
+  border-left: 6px solid var(--onset);
+  border-block: 5px solid transparent;
+}
+.onset b {
+  display: block;
+  white-space: nowrap;
+  padding: 3px 0 0 4px;
+}
+.onset b > span,
+.onset.single b span,
+.band.single strong span {
   display: block;
 }
-.band.single strong small {
-  display: block;
+.band.single strong span {
+  letter-spacing: -0.025em;
 }
-.band.single strong {
-  font-size: 0.86rem;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+.onset.single b {
+  padding-left: 2px;
 }
-.band.single b {
-  font-size: 0.78rem;
-  letter-spacing: -0.22em;
+.onset b {
+  width: fit-content;
 }
-.bands:has(.single) .band {
-  min-height: 88px;
+.band:not(.short) > span {
+  padding-inline: 5px;
+  gap: 3px;
+}
+@media (max-width: 959px) {
+  .compact .band > span {
+    padding-inline: 3px;
+  }
 }

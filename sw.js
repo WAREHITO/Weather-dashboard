@@ -1,4 +1,4 @@
-const release = '4.0'
+const release = '4.1'
 const version = 'sora-v' + release
 const scope = self.registration.scope
 const entry = new URL('./?v=' + release, scope).href

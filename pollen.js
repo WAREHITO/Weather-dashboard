@@ -1,7 +1,7 @@
-import { cat, lockedCat } from './kittens.js?v=4.0'
-import { hourlyPanel } from './pollen-hourly.js?v=4.0'
-import { nearest, valid } from './weather.js?v=4.0'
-import { el, request, logFailure, failureReason } from './shared.js?v=4.0'
+import { cat, lockedCat } from './kittens.js?v=4.1'
+import { hourlyPanel } from './pollen-hourly.js?v=4.1'
+import { nearest, valid } from './weather.js?v=4.1'
+import { el, request, logFailure, failureReason } from './shared.js?v=4.1'
 
 export const ranks = [
   [0, '少ない', '10未満', '#50d8b5'],
@@ -56,6 +56,26 @@ export async function initPollen(cities) {
           : '0以上の数値を入力してください'
         : kitten(level) + '<b style="color:' + ranks[level][3] + '">' + ranks[level][1] + '</b>'
   }
+  // A slow or unavailable archive must not delay the current status.
+  let selected, selectArchive
+  initArchive(cities)
+    .then((show) => {
+      selectArchive = show
+      if (selected) selectArchive?.(selected)
+    })
+    .catch((e) => {
+      logFailure('花粉の日別記録', e.message)
+      el('pastPollen').textContent = '花粉の日別記録を読み取れません'
+    })
+  return (city, force) => {
+    selected = city
+    showHourly(city, force)
+    selectArchive?.(city)
+  }
+}
+
+async function initArchive(cities) {
+  const root = el('pollen')
   let reports
   try {
     reports = await request(new URL('./pollen-2026.json', location.href).href, (data) =>
@@ -64,7 +84,7 @@ export async function initPollen(cities) {
   } catch (e) {
     logFailure('花粉の日別記録', e.message)
     el('pastPollen').textContent = '花粉の日別記録　' + failureReason(e.message)
-    return showHourly
+    return
   }
   el('pastPollen').innerHTML =
     `<select aria-label="花粉の観測地点" id="pollenPlace">${reports.map((r, i) => `<option value="${i}">${r.pref}　${r.name}</option>`).join('')}</select>
@@ -133,8 +153,7 @@ export async function initPollen(cities) {
       species = key
       draw()
     }
-  return (city, force) => {
-    showHourly(city, force)
+  return (city) => {
     if (city.id === cityId) return
     cityId = city.id
     const local = reports.filter((r) => r.pref === city.pref)

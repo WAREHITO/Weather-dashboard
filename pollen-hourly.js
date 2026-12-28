@@ -1,4 +1,4 @@
-import { el, request, logFailure, failureReason } from './shared.js?v=4.0'
+import { el, request, logFailure, failureReason } from './shared.js?v=4.1'
 
 const source = 'https://wxtech.weathernews.com/opendata/v1/pollen'
 const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)
@@ -92,7 +92,6 @@ export function hourlyPanel() {
     archive = el('pollenArchive')
   const cache = new Map()
   let selected,
-    visible = false,
     active = '',
     timer,
     sequence = 0,
@@ -115,7 +114,7 @@ export function hourlyPanel() {
     const date = day.replaceAll('-', '')
     const url = source + '?' + new URLSearchParams({ citycode: id, start: date, end: date })
     try {
-      const hours = await request(url, (csv) => parseHourly(csv, id, day), true)
+      const hours = await request(url, (csv) => parseHourly(csv, id, day), true, 8000)
       return { hours, time: Date.now() }
     } catch (error) {
       logFailure('時間別花粉 ' + id + ' ' + day, error.message)
@@ -150,11 +149,11 @@ export function hourlyPanel() {
     if (unlocked !== current) lock('配信を確認中…')
     el('wxGraph').hidden = true
     if (!day || !picker.validity.valid) {
+      if (unlocked !== current) lock('当日の配信を確認できません')
       el('wxResult').textContent = '2022年2月3日から今日までの日付を選んでください'
       return
     }
     el('wxResult').textContent = '観測記録を確認中…'
-    if (!visible) return
     active = key
     timer = setTimeout(async () => {
       // Always verify today's feed before exposing a historical selection.
@@ -187,11 +186,12 @@ export function hourlyPanel() {
     update()
   }
   new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting
-    if (visible) update()
-    else if (!el('pollen').getClientRects().length) {
+    if (!entry.isIntersecting && !el('pollen').getClientRects().length) {
       archive.open = el('pollenCalc').open = false
-      picker.value = today()
+      if (picker.value !== today()) {
+        picker.value = today()
+        update()
+      }
     }
   }).observe(el('pollen'))
   return (city, force) => {

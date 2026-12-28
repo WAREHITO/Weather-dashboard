@@ -1,6 +1,6 @@
-import { meteo } from './meteo.js?v=4.0'
-import { el, fmt, request, failureReason, escapeText as esc } from './shared.js?v=4.0'
-import { valid, jst, hour, addHours, models, modelUrl, weightedMedian } from './weather.js?v=4.0'
+import { meteo } from './meteo.js?v=4.1'
+import { el, fmt, request, failureReason, escapeText as esc } from './shared.js?v=4.1'
+import { valid, jst, hour, addHours, models, modelUrl, weightedMedian } from './weather.js?v=4.1'
 
 const side = 7,
   center = 24
@@ -259,10 +259,19 @@ export async function showTrack(city, cities, status, force = false, initialHour
       point === center
         ? city.name
         : fmt(city.lat + (3 - y) * dy, 3) + '°N ' + fmt(city.lon + (x - 3) * dx, 3) + '°E'
-    const peak = Math.max(1, ...vals.map((v) => v[axes[k]]))
+    // Use the displayed precision for the plot but sum raw values for the 24-hour total.
+    const quantities = vals.map((v) => (valid(v[axes[k]]) ? Number(fmt(v[axes[k]], 1)) : null))
+    const peak = Math.max(1, ...quantities.filter(valid))
+    const bars = quantities
+      .map((value, i) => {
+        const height = valid(value) ? (100 * value) / peak : 0
+        const label = valid(value) ? fmt(value, 1) + ' ' + units[k] : '欠測'
+        return `<button data-hour="${i}" aria-pressed="${i === h}" title="+${i}h ${label}" aria-label="+${i}h ${label}"><i style="height:${height}%;background:${color[k]}"></i>${valid(value) ? '' : '?'}</button>`
+      })
+      .join('')
     el('amount').innerHTML = `<h3>${esc(label)} ・ 直前1時間</h3>
     <div class="metrics">${axes.map((a, i) => `<div>${titles[i]}<b style="color:${color[i]}">${fmt(vals[h][a], 1)} ${units[i]}</b>24h計 ${fmt(sums[i], 1)} ${units[i]}</div>`).join('')}</div>
-    <p>24時間予測 ・ ${titles[k]} (${units[k]})</p><div class="bars">${vals.map((v, i) => `<button data-hour="${i}" class="${i === h ? 'focus' : ''}" title="+${i}h ${fmt(v[axes[k]], 1)} ${units[k]}"><i style="height:${valid(v[axes[k]]) ? Math.max(1, (100 * v[axes[k]]) / peak) : 0}%;background:${color[k]}"></i>${valid(v[axes[k]]) ? '' : '?'}</button>`).join('')}</div>
+    <p>24時間予測 ・ ${titles[k]} (${units[k]})</p><div class="bars">${bars}</div>
     <div class="ticks"><span>現在</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
     <div class="amounts">${vals.map((v, i) => `<button data-hour="${i}" class="${i === h ? 'on' : ''}"><span>+${i}h</span><span>${data[i].time.slice(11)}</span><span>${fmt(v.rain, 1)} mm</span><span>${fmt(v.snow, 1)} cm</span></button>`).join('')}</div>`
     const list = el('amount').querySelector('.amounts')

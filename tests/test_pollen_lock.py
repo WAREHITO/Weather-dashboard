@@ -23,7 +23,7 @@ def check(browser):
             if url.path == "/":
                 return route.fulfill(content_type="text/html", body="""<!doctype html><meta charset=utf-8>
                 <link rel=stylesheet href=style.css><link rel=stylesheet href=pollen.css>
-                <section id=pollen></section><script type=module>
+                <div style="height:200vh"></div><section id=pollen></section><script type=module>
                 import {initPollen} from './pollen.js'
                 const cities = await (await fetch('cities.json')).json()
                 const show = await initPollen(cities)
@@ -48,6 +48,7 @@ def check(browser):
     page.goto("http://localhost/")
     gate = page.locator("#wxGate")
     expect(gate).to_contain_text("アンロックは2027年1月23日頃です")
+    assert page.evaluate("scrollY===0")
     expect(page.locator(".lockedCat")).to_be_visible()
     assert calls == [("13201", "20261227")]
     for hidden in ["#pollenValue", "#pollenArchive", "#pollenCalc", "#wxDay", "#wxGraph"]:

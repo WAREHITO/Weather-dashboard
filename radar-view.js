@@ -1,5 +1,5 @@
-import { el, request, failureReason } from './shared.js?v=4.0'
-import { icon } from './icons.js?v=4.0'
+import { el, request, failureReason } from './shared.js?v=4.1'
+import { icon } from './icons.js?v=4.1'
 import {
   catalogs,
   parseTimes,
@@ -11,9 +11,9 @@ import {
   project,
   viewport,
   palette,
-} from './radar.js?v=4.0'
+} from './radar.js?v=4.1'
 
-import { jst } from './weather.js?v=4.0'
+import { jst } from './weather.js?v=4.1'
 const markup = `
 <div id="radarReceipt" class="receipt"></div><div class="radarMap">
   <canvas id="rainMap" aria-label="気象庁の雨雲レーダー。ドラッグまたは矢印キーで移動" tabindex="0"></canvas>

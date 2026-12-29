@@ -9,13 +9,14 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <link rel="stylesheet" href="./style.css?v=4.2" />
-    <link rel="stylesheet" href="./pressure.css?v=4.2" />
-    <link rel="stylesheet" href="./radar.css?v=4.2" />
-    <link rel="stylesheet" href="./pollen.css?v=4.2" />
-    <link rel="stylesheet" href="./mobile.css?v=4.2" />
-    <link rel="stylesheet" href="./dashboard.css?v=4.2" />
-    <link rel="stylesheet" href="./outlook.css?v=4.2" />
+    <link rel="stylesheet" href="./style.css?v=5.0" />
+    <link rel="stylesheet" href="./pressure.css?v=5.0" />
+    <link rel="stylesheet" href="./radar.css?v=5.0" />
+    <link rel="stylesheet" href="./pollen.css?v=5.0" />
+    <link rel="stylesheet" href="./mobile.css?v=5.0" />
+    <link rel="stylesheet" href="./dashboard.css?v=5.0" />
+    <link rel="stylesheet" href="./outlook.css?v=5.0" />
+    <link rel="stylesheet" href="./glance.css?v=5.0" />
   </head>
   <body class="blocked" data-view="pressure">
     <div id="official">
@@ -68,7 +69,7 @@
         <section id="main">
           <div class="toolbar">
             <div class="tabs">
-              <button id="pressureTab" class="on"><i data-icon="chart"></i>気圧</button
+              <button id="pressureTab" class="on"><i data-icon="chart"></i>チャート</button
               ><button id="radarTab"><i data-icon="cloud"></i>雨雲レーダー</button>
               <button id="trackTab"><i data-icon="drop"></i>24時間予測</button>
             </div>
@@ -77,6 +78,7 @@
             <div id="dateTabs" class="tabs">
               <button class="on" id="today">今日</button><button id="tomorrow">明日</button>
             </div>
+            <select id="pickHour" aria-label="予報時刻を選択"></select>
             <button id="nowButton" aria-label="現在の時刻に戻る"><i data-icon="clock"></i>現在</button>
             <button id="expand" aria-label="チャートの拡大・縮小" title="チャートの拡大・縮小">
               <i data-icon="expand"></i>
@@ -86,10 +88,11 @@
             <h1><button id="place" aria-label="地点を選択">読込中</button></h1>
             <button id="star" aria-label="お気に入りを切替"></button><span id="region"></span
             ><span class="space"></span><span id="date"></span
-            ><button id="prefs" aria-label="表示設定">v4.2</button>
+            ><button id="prefs" aria-label="表示設定">v5.0</button>
           </div>
 
           <div id="overview"></div>
+          <div id="glance"></div>
           <div id="pressureNow"></div>
           <div id="notice" role="status"></div>
           <div id="forecast">
@@ -99,13 +102,18 @@
               <button id="later" aria-label="次の１時間">›</button>
             </div>
             <div id="selected"></div>
+            <div id="layers" role="group" aria-label="グラフの表示切替">
+              <button data-layer="pressure" aria-pressed="true">気圧 <span>hPa</span></button>
+              <button data-layer="temp" aria-pressed="true">気温 <span>°C</span></button>
+              <button data-layer="rain" aria-pressed="true">降水 <span>mm</span></button>
+            </div>
 
             <div
               class="plotScroll"
               id="scroll"
               tabindex="0"
               role="region"
-              aria-label="気圧と時間別予報。左右キーで時刻を選択"
+              aria-label="気圧・気温・降水量と時間別予報。左右キーで時刻を選択"
             >
               <div id="grid"></div>
             </div>
@@ -145,6 +153,7 @@
         </details>
       </aside>
     </div>
+    <nav id="quickCities" aria-label="お気に入りを切り替え"></nav>
     <nav id="dock" aria-label="メインメニュー">
       <button data-page="watch"><i data-icon="list"></i>地点</button>
       <button data-page="pressure" aria-current="page"><i data-icon="market"></i>チャート</button>
@@ -180,6 +189,6 @@
       <form method="dialog"><button>閉じる</button></form>
     </dialog>
     <noscript>このアプリには JavaScript が必要です。</noscript>
-    <script type="module" src="./app.js?v=4.2"></script>
+    <script type="module" src="./app.js?v=5.0"></script>
   </body>
 </html>

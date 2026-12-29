@@ -1,5 +1,5 @@
-import { statuses } from './pressure.js?v=4.2'
-import { valid, addHours, moment } from './weather.js?v=4.2'
+import { statuses } from './pressure.js?v=5.0'
+import { valid, addHours, moment } from './weather.js?v=5.0'
 export function interval(r) {
   const end = addHours(r.time, 1)
   return (

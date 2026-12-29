@@ -1,7 +1,7 @@
-import { cat, lockedCat } from './kittens.js?v=4.2'
-import { hourlyPanel } from './pollen-hourly.js?v=4.2'
-import { nearest, valid } from './weather.js?v=4.2'
-import { el, request, logFailure, failureReason } from './shared.js?v=4.2'
+import { cat, lockedCat } from './kittens.js?v=5.0'
+import { hourlyPanel } from './pollen-hourly.js?v=5.0'
+import { nearest, valid } from './weather.js?v=5.0'
+import { el, request, logFailure, failureReason } from './shared.js?v=5.0'
 
 export const ranks = [
   [0, '少ない', '10未満', '#50d8b5'],

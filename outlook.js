@@ -1,6 +1,6 @@
-import { valid } from './weather.js?v=4.2'
-import { fmt, dateLabel } from './shared.js?v=4.2'
-import { weather } from './icons.js?v=4.2'
+import { valid } from './weather.js?v=5.0'
+import { fmt, dateLabel } from './shared.js?v=5.0'
+import { weather } from './icons.js?v=5.0'
 
 export function nightAt(day, r) {
   const h = Number(r.time.slice(11, 13))

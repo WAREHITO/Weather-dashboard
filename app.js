@@ -1,9 +1,10 @@
-import { assessWarnings, showAlerts, announce, stamp } from './alerts.js?v=4.2'
-import { decide, upcoming, interval } from './decision.js?v=4.2'
-import { initPollen } from './pollen.js?v=4.2'
-import { showRadar, stopRadar } from './radar-view.js?v=4.2'
-import { meteo } from './meteo.js?v=4.2'
-import { applyPressure, pressureSummary } from './pressure.js?v=4.2'
+import { glance, watchTrend, nextPressure } from './glance.js?v=5.0'
+import { assessWarnings, showAlerts, announce, stamp } from './alerts.js?v=5.0'
+import { decide, upcoming, interval } from './decision.js?v=5.0'
+import { initPollen } from './pollen.js?v=5.0'
+import { showRadar, stopRadar } from './radar-view.js?v=5.0'
+import { meteo } from './meteo.js?v=5.0'
+import { applyPressure, pressureSummary } from './pressure.js?v=5.0'
 import {
   el,
   fmt,
@@ -14,7 +15,7 @@ import {
   dateLabel,
   failureReason,
   logFailure,
-} from './shared.js?v=4.2'
+} from './shared.js?v=5.0'
 import {
   names,
   jst,
@@ -30,11 +31,11 @@ import {
   laundry,
   clothes,
   discomfort,
-} from './weather.js?v=4.2'
-import { nightAt, dayPressure } from './outlook.js?v=4.2'
-import { chart, week, focusHour, resetSelection } from './chart.js?v=4.2'
-import { icon, weather } from './icons.js?v=4.2'
-import { showTrack, stopTrack } from './track.js?v=4.2'
+} from './weather.js?v=5.0'
+import { nightAt, dayPressure } from './outlook.js?v=5.0'
+import { chart, week, focusHour, resetSelection } from './chart.js?v=5.0'
+import { icon, weather } from './icons.js?v=5.0'
+import { showTrack, stopTrack } from './track.js?v=5.0'
 
 const store = {
   get(k, def = null) {
@@ -146,8 +147,16 @@ function diagnostics() {
 let chosenTime
 function watch() {
   const a = favs.map(byId).filter(Boolean)
+  const quick = el('quickCities')
+  const key = a.map((c) => c.id).join(',') + ':' + city.id
+  if (quick.dataset.key !== key) {
+    quick.dataset.key = key
+    quick.innerHTML = a
+      .map((c) => `<button data-city="${c.id}" aria-pressed="${city.id === c.id}">${esc(c.name)}</button>`)
+      .join('')
+  }
   el('favorites').innerHTML =
-    `<div class="watchTime">${(chosenTime || now()).slice(5).replace('T', ' ')} JST</div><div class="watchrow caption"><span>地点</span><span>気温 °C</span><span>気圧 hPa</span><span>前時比</span></div>` +
+    `<div class="watchTime">${(chosenTime || now()).slice(5).replace('T', ' ')} JST <small>→ 12時間後</small></div><div class="watchrow caption"><span>地点</span><span>気温 °C</span><span>気圧 hPa</span><span>前時比</span></div>` +
     (a
       .map((c) => {
         const rows = cache(c.id)?.hours,
@@ -160,7 +169,7 @@ function watch() {
           (!fresh.has(c.id) || Date.now() - cache(c.id).at > 3600000 || cache(c.id).at > Date.now())
         const error = sources.get(c.id)?.get(forecastGroup)?.error
         const reason = error ? `<small class="watchError">${failureReason(error)}</small>` : ''
-        return `<button class="watchrow ${city.id === c.id ? 'active' : ''}" data-city="${c.id}"><span>${c.name}${stale ? ' (保存)' : ''}${cache(c.id) ? '<small class="received">' + stamp(cache(c.id).at).slice(stale ? 0 : 6) + ' 取得</small>' : ''}</span><span>${fmt(r?.temp, 1)}</span><span>${fmt(r?.pressure, 1)}</span><span class="${tone(diff)}">${signed(diff)}</span>${reason}</button>`
+        return `<button class="watchrow ${city.id === c.id ? 'active' : ''}" data-city="${c.id}"><span>${c.name}${stale ? ' (保存)' : ''}${cache(c.id) ? '<small class="received">' + stamp(cache(c.id).at).slice(stale ? 0 : 6) + ' 取得</small>' : ''}</span><span>${fmt(r?.temp, 1)}</span><span>${fmt(r?.pressure, 1)}</span><span class="${tone(diff)}">${signed(diff)}</span>${watchTrend(rows, t)}${reason}</button>`
       })
       .join('') || '<p>地点名の星を押すと登録できます。</p>') +
     (a.length > 5 ? '<p>自動更新は先頭5地点と選択中の地点です。</p>' : '')
@@ -211,6 +220,7 @@ function overview(list = days(cache(city.id), now().slice(0, 10))) {
   const past = r.time < now()
   const label = current ? '現在' : (index ? '明日 ' : '今日 ') + h + '時'
   const wx = weather(r.code, nightAt(d, r), 46)
+  el('pickHour').value = String(h)
   const q = current ? upcoming(rows, Date.now()) : dayPressure(d)
   for (const [i, id] of ['today', 'tomorrow'].entries())
     el(id).setAttribute('aria-pressed', String(i === activeDay))
@@ -221,6 +231,18 @@ function overview(list = days(cache(city.id), now().slice(0, 10))) {
       : stale
         ? [f ? '保存値のため判断保留' : '予報を確認できません', '']
         : decide(rows.slice(0, 2), current && Date.now() < wetUntil)
+  const isChart = panel === 'pressure' && document.body.dataset.view === 'pressure'
+  el('glance').hidden = !isChart || stale || past
+  el('glance').innerHTML = el('glance').hidden ? '' : glance(rows, list[0].date, blocked)
+  const change =
+    current && !stale && rows.slice(0, 25).every((r) => valid(r.level) && !r.incomplete && r.level !== 4)
+      ? nextPressure(rows, list[0].date)
+      : ''
+  if (change) q[1] = change
+  el('pressureNow').classList.toggle(
+    'strongChange',
+    !blocked && !stale && rows.slice(0, 7).some((r) => r.level === 4 && !r.incomplete),
+  )
   const alertGraphic = action?.[0]?.includes('傘') ? 'drop' : 'cloud'
   el('overview').innerHTML =
     `<div class="conditions"><div class="when">${label}の予報</div>${wx.pic}<strong>${fmt(r.temp, 1)}°</strong><div>${wx.name}<small><b class="hot">↑ ${fmt(d.high)}°</b>　<b class="cold">↓ ${fmt(d.low)}°</b></small></div><div class="humidity">湿度 ${fmt(r.rh)}%<small>風 ${fmt(r.speed, 1)} m/s</small></div></div>` +
@@ -499,7 +521,13 @@ function select(c, force = false) {
 function showLayer(force = false) {
   const id = city.id
   if (panel === 'track') showTrack(city, cities, (s, e) => status(id, '雨雪経路・5モデル', s, e), force)
-  if (panel === 'radar') showRadar(city, cities, (s, e) => status(id, '気象庁 雨雲レーダー', s, e))
+  if (panel === 'radar')
+    showRadar(
+      city,
+      cities,
+      (s, e) => status(id, '気象庁 雨雲レーダー', s, e),
+      (s, e) => status(id, '気象庁 地点降水域', s, e),
+    )
 }
 function tab(next) {
   const previous = document.body.dataset.view
@@ -568,6 +596,34 @@ function closeWatch() {
   updateDock()
 }
 function setup() {
+  el('pickHour').innerHTML = Array.from(
+    { length: 24 },
+    (_, h) => `<option value="${h}">${h}時</option>`,
+  ).join('')
+  const layers = [...el('layers').querySelectorAll('button')]
+  const saved = store.get('layers', [])
+  function applyLayers(hidden) {
+    for (const b of layers) {
+      const k = b.dataset.layer
+      document.body.classList.toggle('without-' + k, hidden.includes(k))
+      b.setAttribute('aria-pressed', String(!hidden.includes(k)))
+      b.disabled = hidden.length === layers.length - 1 && !hidden.includes(k)
+    }
+  }
+  const hidden = layers.map((b) => b.dataset.layer).filter((k) => Array.isArray(saved) && saved.includes(k))
+  applyLayers(hidden.length === layers.length ? [] : hidden)
+  el('layers').onclick = (e) => {
+    const target = e.target.closest('button')
+    if (!target || target.disabled) return
+    const hidden = layers
+      .filter((b) => b.getAttribute('aria-pressed') === 'false')
+      .map((b) => b.dataset.layer)
+    const key = target.dataset.layer
+    const keys = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key]
+    applyLayers(keys)
+    store.set('layers', keys)
+  }
+
   document.querySelector('.brand').onclick = el('prefs').onclick = () => el('credits').showModal()
   const reveal = (visible) => {
     el('reports').hidden = !visible
@@ -619,6 +675,14 @@ function setup() {
     render()
   }
   el('weekly').onclick = (e) => {
+    const jump = e.target.closest('[data-week]')
+    if (jump) {
+      const item = el('weekly').querySelectorAll('.weekList details')[+jump.dataset.week]
+      item.open = true
+      item.querySelector('summary').focus({ preventScroll: true })
+      item.scrollIntoView({ block: 'start' })
+      return
+    }
     const day = e.target.closest('[data-day]')?.dataset.day
     if (day === undefined) return
     tab('pressure')

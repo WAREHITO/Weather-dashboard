@@ -1,5 +1,5 @@
-import { jst } from './weather.js?v=4.2'
-import { request } from './shared.js?v=4.2'
+import { jst } from './weather.js?v=5.0'
+import { request } from './shared.js?v=5.0'
 
 export const root = 'https://www.jma.go.jp/bosai/jmatile/data/nowc/'
 export const catalogs = ['targetTimes_N1.json', 'targetTimes_N2.json'].map((file) => root + file)
@@ -268,4 +268,65 @@ export function draw(canvas, v, geo, city, tiles) {
   ctx.textAlign = 'left'
   ctx.fillText(scale + ' km', 17, height - 22)
   ctx.fillRect(17, height - 16, scale / km, 2)
+}
+
+// Read only the native pixel at the municipality's representative point.
+// Transparent pixels can also mean no coverage. Do not equate them to 0 mm.
+export function tilePoint(city) {
+  const [x, y] = project(city.lon, city.lat).map((v) => Math.floor(v * 256 * 1024))
+  return { x: Math.floor(x / 256), y: Math.floor(y / 256), px: x % 256, py: y % 256 }
+}
+export function strength([r, g, b, a]) {
+  if (!a) return 0
+  const n = palette.findIndex(([, hex]) => parseInt(hex.slice(1), 16) === r * 65536 + g * 256 + b)
+  return a === 255 && n !== -1 ? n + 1 : null
+}
+export function firstEcho(frames, levels, now) {
+  const latest = frames.findLastIndex((f) => f.minutes === 0)
+  if (latest < 0) return { text: '実況時刻を取得不可' }
+  const base = parseUTC(frames[latest].validtime)
+  if (now - base > 15 * 60000 || base > now + 60000) return { text: '時刻一覧の更新が必要です' }
+  let gap = false
+  let last = base
+  for (let i = latest; i < frames.length; i++) {
+    const f = frames[i],
+      stamp = parseUTC(f.validtime)
+    if (stamp - last > 300000 || !Number.isInteger(levels[i])) gap = true
+    last = stamp
+    if (!levels[i] || (i !== latest && stamp < now)) continue
+    const time =
+      (f.time.slice(0, 10) !== jst(now).slice(0, 10) ? f.time.slice(5, 10).replace('-', '/') + ' ' : '') +
+      f.time.slice(11)
+    const text =
+      i === latest ? time + ' 実況で降水域あり' : time + '頃に降水域' + (gap ? '・開始不明' : 'の予測')
+    return { text, index: i, level: levels[i] }
+  }
+  if (last === base || last < now) return { text: '予測時刻を取得不可' }
+  return { text: gap ? '一部欠測・到達時刻は不明' : frames.at(-1).time.slice(11) + 'まで降水域の表示なし' }
+}
+export async function samplePoint(city, frames, latest, signal) {
+  const { x, y, px, py } = tilePoint(city)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  const levels = [],
+    errors = []
+  let i = latest
+  async function read() {
+    while (!signal.aborted && i < frames.length) {
+      const n = i++,
+        url = tileUrl(frames[n], 10, x, y)
+      try {
+        const image = await getTile(url, signal)
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.drawImage(image, px, py, 1, 1, 0, 0, 1, 1)
+        levels[n] = strength(ctx.getImageData(0, 0, 1, 1).data)
+        if (levels[n] === null) errors.push(url + ' ｜ 降水色を判別できません')
+      } catch (e) {
+        errors.push(e.message.includes(url) ? e.message : url + ' ｜ ' + e.message)
+      }
+    }
+  }
+  await Promise.all([read(), read()])
+  return { levels, errors }
 }

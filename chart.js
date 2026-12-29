@@ -1,9 +1,10 @@
-import { el, fmt, signed, tone, dateLabel } from './shared.js?v=4.2'
-import { valid, wind, jst } from './weather.js?v=4.2'
-import { weather, icon } from './icons.js?v=4.2'
-import { statuses, charm, pressureSummary } from './pressure.js?v=4.2'
-import { trend, windows, summaryText, timeline, nightAt } from './outlook.js?v=4.2'
-import { segments, interval } from './decision.js?v=4.2'
+import { pane, weekRange } from './glance.js?v=5.0'
+import { el, fmt, signed, tone, dateLabel } from './shared.js?v=5.0'
+import { valid, wind, jst } from './weather.js?v=5.0'
+import { weather, icon } from './icons.js?v=5.0'
+import { statuses, charm, pressureSummary } from './pressure.js?v=5.0'
+import { trend, windows, summaryText, timeline, nightAt } from './outlook.js?v=5.0'
+import { segments, interval } from './decision.js?v=5.0'
 
 const dataRows = [
   ['天気', '', (r) => weather(r.code, r.night, 24).pic],
@@ -126,6 +127,7 @@ export function chart(day, now, selected, comparison = [], onPin = () => {}) {
  <path d="${path}" fill="none" stroke="var(--line)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>${dots}</svg>
  ${transitions}${marks}<div id="cross"><b></b></div><i class="point" hidden></i>${pressures.length ? '' : '<span class="empty">気圧データなし</span>'}</div><div class="axis" aria-label="気圧 hPa">${tags}</div></div>
  <div class="row bands"><div class="label">気圧<br>変化</div>${groups.map(band).join('')}</div>
+ ${pane(rows, 'temp')}${pane(rows, 'rain')}
  <div class="row times" id="hourly"><div class="label">時刻 JST</div>${col((r, i) => '<button aria-label="' + r.time.replace('T', ' ') + ' を選択">' + i + '時</button>')}</div>
  ${dataRows.map(([name, unit, fn], j) => '<div class="row ' + (j > 2 ? 'extra' : '') + '"><div class="label">' + name + '<small>' + unit + '</small></div>' + col(fn) + '</div>').join('')}`
   // Hide partial callouts at the scroll edges, retaining their boundary lines.
@@ -205,7 +207,7 @@ export function chart(day, now, selected, comparison = [], onPin = () => {}) {
       scroll.scrollLeft = left - width / 2
   }
   function locate(e) {
-    if (e.target.closest('.label,.axis')) return -1
+    if (e.target.closest('.label,.axis,.scale')) return -1
     const box = grid.querySelector('.area').getBoundingClientRect()
     return Math.floor((24 * (e.clientX - box.left)) / box.width)
   }
@@ -241,6 +243,7 @@ export function chart(day, now, selected, comparison = [], onPin = () => {}) {
       el('hourly').children[active + 1].querySelector('button').focus({ preventScroll: true })
   }
   scroll.onkeydown = key
+  el('pickHour').onchange = () => show(+el('pickHour').value)
   el('earlier').onclick = () => show(active - 1)
   el('later').onclick = () => show(active + 1)
   inspect(indexOfLock() >= 0 ? indexOfLock() : init)
@@ -265,7 +268,7 @@ export function week(days) {
   const temps = days.flatMap((d) => d.rows.map((r) => r.temp)).filter(valid)
   const scale = [Math.min(...temps), Math.max(...temps)]
   root.innerHTML =
-    `<h2>${icon('calendar')}週間予報</h2><p>最高 / 最低・最高の前日差　｜　日最大降水確率・気温の推移</p><div class="weekList">` +
+    `<h2>${icon('calendar')}週間予報</h2>${weekRange(days)}<p>最高 / 最低・前日差・最大降水確率・気温推移</p><div class="weekList">` +
     days
       .map((d, i) => {
         const groups = segments(d.rows),

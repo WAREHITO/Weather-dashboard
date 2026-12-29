@@ -1,7 +1,9 @@
-import { el, request, failureReason } from './shared.js?v=4.2'
-import { icon } from './icons.js?v=4.2'
+import { el, request, failureReason } from './shared.js?v=5.0'
+import { icon } from './icons.js?v=5.0'
 import {
   catalogs,
+  firstEcho,
+  samplePoint,
   parseTimes,
   timeline,
   loadMap,
@@ -11,10 +13,11 @@ import {
   project,
   viewport,
   palette,
-} from './radar.js?v=4.2'
+} from './radar.js?v=5.0'
 
-import { jst } from './weather.js?v=4.2'
+import { jst } from './weather.js?v=5.0'
 const markup = `
+<div id="arrival"><div><small id="atPlace"></small><strong role="status" id="arrivalText">降水域を確認中…</strong></div><button id="jumpEcho" hidden>地図で見る</button><button id="retryEcho" hidden>再取得</button></div>
 <div id="radarReceipt" class="receipt"></div><div class="radarMap">
   <canvas id="rainMap" aria-label="気象庁の雨雲レーダー。ドラッグまたは矢印キーで移動" tabindex="0"></canvas>
   <div class="radarClock"><b id="rType"></b><time id="rTime"></time><small id="rBase"></small></div>
@@ -53,7 +56,7 @@ export function stopRadar() {
   dispose = undefined
 }
 
-export async function showRadar(city, cities, status) {
+export async function showRadar(city, cities, status, pointStatus = () => {}) {
   stopRadar()
   const root = el('radar')
   root.innerHTML = markup
@@ -61,6 +64,7 @@ export async function showRadar(city, cities, status) {
     play = el('rPlay'),
     slider = el('rSlider'),
     notice = el('rNotice')
+  el('atPlace').textContent = city.name + ' 代表点'
   const home = project(city.lon, city.lat)
   let center = home,
     zoom = 9,
@@ -81,6 +85,7 @@ export async function showRadar(city, cities, status) {
   const controls = root.querySelectorAll('.radarControls button,input,.radarTools button')
   const sourceErrors = []
   const events = new AbortController()
+  let expiry
   function stop() {
     clearTimeout(timer)
     playing = false
@@ -91,6 +96,7 @@ export async function showRadar(city, cities, status) {
     stop()
     controller?.abort()
     clearTimeout(delay)
+    clearInterval(expiry)
     observer?.disconnect()
     events.abort()
   }
@@ -177,7 +183,7 @@ export async function showRadar(city, cities, status) {
   for (const b of controls) b.disabled = true
   notice.textContent = '雨雲レーダーを取得中…'
   status('取得中')
-  el('rRetry').onclick = () => showRadar(city, cities, status)
+  el('rRetry').onclick = () => showRadar(city, cities, status, pointStatus)
   const result = await Promise.allSettled([
     ...catalogs.map((url) => request(url, parseTimes)),
     loadMap(cities),
@@ -190,6 +196,9 @@ export async function showRadar(city, cities, status) {
   geo = result[2].value
   ;({ frames, latest } = timeline(result.slice(0, 2).map((r) => r.value || [])))
   if (!frames.length || !geo) {
+    el('arrivalText').textContent = '降水予測を取得不可'
+    el('retryEcho').hidden = false
+    el('retryEcho').onclick = () => showRadar(city, cities, status, pointStatus)
     notice.textContent = '雨雲レーダー 取得不可'
     draw(canvas, view(), geo, city, [])
     report()
@@ -215,7 +224,7 @@ export async function showRadar(city, cities, status) {
   el('rNext').onclick = () => go(index + 1)
   const checked = Date.now()
   el('rNow').onclick = () => {
-    if (Date.now() - checked >= 5 * 60000) showRadar(city, cities, status)
+    if (Date.now() - checked >= 5 * 60000) showRadar(city, cities, status, pointStatus)
     else go(latest)
   }
   play.onclick = () => {
@@ -299,4 +308,37 @@ export async function showRadar(city, cities, status) {
   })
   observer.observe(canvas)
   await display(Math.max(0, latest))
+  if (disposed) return
+  const jump = el('jumpEcho'),
+    retry = el('retryEcho')
+  retry.onclick = () => showRadar(city, cities, status, pointStatus)
+  const { levels, errors } =
+    latest < 0 ? { levels: [], errors: [] } : await samplePoint(city, frames, latest, events.signal)
+  if (disposed) return
+  const update = () => {
+    const echo = firstEcho(frames, levels, Date.now())
+    const unavailable = latest < 0 || !levels.some(Number.isInteger)
+    const label = unavailable ? '地点の降水域を取得不可' : echo.text
+    el('arrivalText').textContent = label
+    el('arrival').classList.toggle('wet', !!echo.level)
+    jump.hidden = !echo.level
+    retry.hidden = !(
+      errors.length ||
+      unavailable ||
+      Date.now() - checked >= 300000 ||
+      label.includes('必要') ||
+      label.includes('取得不可')
+    )
+    jump.onclick = () => {
+      center = home
+      zoom = 10
+      go(echo.index)
+    }
+  }
+  pointStatus(
+    errors.length || latest < 0 ? '取得不可' : '取得済み',
+    errors.join('\n') || (latest < 0 ? '実況時刻なし' : ''),
+  )
+  update()
+  expiry = setInterval(update, 30000)
 }

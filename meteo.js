@@ -1,4 +1,4 @@
-import { request } from './shared.js?v=4.2'
+import { request } from './shared.js?v=5.0'
 
 const retryMs = [2000, 5000, 10000]
 

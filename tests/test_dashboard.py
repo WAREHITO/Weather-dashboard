@@ -30,7 +30,7 @@ def check(browser):
             if "jmatile" in url.path:
                 if "targetTimes" in url.path:
                     return route.fulfill(json=[dict(basetime="20260601010000",validtime="2026060101"+m+"00",elements=["hrpns"]) for m in ("00","05","10")],headers=CORS)
-                return route.fulfill(body=tile,content_type="image/png",headers=CORS)
+                return route.fulfill(body=wet_tile if "/20260601010500/surf/" in url.path else tile,content_type="image/png",headers=CORS)
             if url.path.endswith("latest_time.txt"):
                 return route.fulfill(body=START.isoformat(),headers=CORS)
             return route.fulfill(json=jma_data(url.path),headers=CORS)
@@ -57,6 +57,14 @@ def check(browser):
     from base64 import b64decode
     tile=b64decode(page.evaluate("""Object.assign(document.createElement('canvas'),
         {width:256,height:256}).toDataURL().split(',')[1]"""))
+    wet_tile=b64decode(page.evaluate("""()=>{
+      const c=document.createElement('canvas')
+      c.width=c.height=256
+      const ctx=c.getContext('2d')
+      ctx.fillStyle='#218cff'
+      ctx.fillRect(0,0,256,256)
+      return c.toDataURL().split(',')[1]
+    }"""))
     page.route("http*://**/*",intercept)
     page.goto("http://localhost"+PREFIX)
     loc=page.locator
@@ -82,6 +90,19 @@ def check(browser):
     page.click('#later')
     expect(loc('.when')).to_have_text("明日 10時の予報")
     expect(loc('.conditions strong')).to_have_text("9.0°")
+    page.select_option('#pickHour','9')
+    expect(loc('.conditions strong')).to_have_text("8.0°")
+    expect(loc('#glance')).to_contain_text('服装')
+    expect(loc('#glance')).to_contain_text('雨の予報')
+    expect(loc('.wTrend').first).to_be_attached()
+    page.click('[data-layer=pressure]')
+    page.click('[data-layer=rain]')
+    expect(loc('[data-layer=temp]')).to_be_disabled()
+    expect(loc('.series.temp')).to_be_visible()
+    expect(loc('.series.rain')).to_be_hidden()
+    assert page.evaluate("JSON.parse(localStorage.getItem('sora:layers'))")==['pressure','rain']
+    page.click('[data-layer=pressure]')
+    page.click('[data-layer=rain]')
     page.click('#today')
     expect(loc('.when')).to_have_text("現在の予報")
     expect(loc('.conditions strong')).to_have_text("21.5°")
@@ -114,7 +135,8 @@ def check(browser):
     page.click('#dock [data-page=weekly]')
     expect(loc('.weekList summary')).to_have_count(7)
     expect(loc('#overview')).to_be_hidden()
-    loc('.weekList summary').nth(1).click()
+    expect(loc('.seven button')).to_have_count(7)
+    page.click('[data-week="1"]')
     wet=loc('.hourStrip').nth(1).locator('.hourStep').nth(9)
     expect(wet).to_be_in_viewport(ratio=0.9)
     expect(wet).to_contain_text('1.5')
@@ -123,6 +145,10 @@ def check(browser):
     expect(loc('.weekBody').first).to_contain_text("警戒")
     shot("week")
     page.click('#dock [data-page=radar]')
+    expect(loc('#arrivalText')).to_contain_text('10:05頃に降水域')
+    page.click('#jumpEcho')
+    expect(loc('#rSlider')).to_have_value('1')
+    page.click('#rNow')
     for button,slider in [('#rPlay','#rSlider'),('#play','#slider')]:
         if button=='#play':page.click('#trackTab')
         expect(loc(button)).to_be_enabled()

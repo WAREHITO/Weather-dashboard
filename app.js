@@ -1,9 +1,9 @@
-import { assessWarnings, showAlerts, announce, stamp } from './alerts.js?v=4.1'
-import { decide, upcoming, interval } from './decision.js?v=4.1'
-import { initPollen } from './pollen.js?v=4.1'
-import { showRadar, stopRadar } from './radar-view.js?v=4.1'
-import { meteo } from './meteo.js?v=4.1'
-import { applyPressure, pressureSummary } from './pressure.js?v=4.1'
+import { assessWarnings, showAlerts, announce, stamp } from './alerts.js?v=4.2'
+import { decide, upcoming, interval } from './decision.js?v=4.2'
+import { initPollen } from './pollen.js?v=4.2'
+import { showRadar, stopRadar } from './radar-view.js?v=4.2'
+import { meteo } from './meteo.js?v=4.2'
+import { applyPressure, pressureSummary } from './pressure.js?v=4.2'
 import {
   el,
   fmt,
@@ -14,7 +14,7 @@ import {
   dateLabel,
   failureReason,
   logFailure,
-} from './shared.js?v=4.1'
+} from './shared.js?v=4.2'
 import {
   names,
   jst,
@@ -30,10 +30,11 @@ import {
   laundry,
   clothes,
   discomfort,
-} from './weather.js?v=4.1'
-import { chart, week, resetSelection } from './chart.js?v=4.1'
-import { icon, weather } from './icons.js?v=4.1'
-import { showTrack, stopTrack } from './track.js?v=4.1'
+} from './weather.js?v=4.2'
+import { nightAt, dayPressure } from './outlook.js?v=4.2'
+import { chart, week, focusHour, resetSelection } from './chart.js?v=4.2'
+import { icon, weather } from './icons.js?v=4.2'
+import { showTrack, stopTrack } from './track.js?v=4.2'
 
 const store = {
   get(k, def = null) {
@@ -198,41 +199,79 @@ function forecastStale(f) {
 function overview(list = days(cache(city.id), now().slice(0, 10))) {
   const f = cache(city.id),
     stale = forecastStale(f)
-  const d = list[0],
-    rows = list.flatMap((d) => d.rows).slice(+now().slice(11, 13)),
+  const index = panel === 'pressure' && document.body.dataset.view === 'pressure' ? activeDay : 0
+  const d = list[index],
+    h = focusHour(d, now())
+  const rows = list
+      .slice(index)
+      .flatMap((day) => day.rows)
+      .slice(h),
     r = rows[0]
-  const wx = weather(r.code, now() < d.rise || now() >= d.set, 46)
-  const q = upcoming(rows, Date.now())
+  const current = r.time === now()
+  const past = r.time < now()
+  const label = current ? '現在' : (index ? '明日 ' : '今日 ') + h + '時'
+  const wx = weather(r.code, nightAt(d, r), 46)
+  const q = current ? upcoming(rows, Date.now()) : dayPressure(d)
+  for (const [i, id] of ['today', 'tomorrow'].entries())
+    el(id).setAttribute('aria-pressed', String(i === activeDay))
   const blocked = document.body.classList.contains('blocked')
-  const action = blocked
-    ? null
-    : stale
-      ? [f ? '保存値のため判断保留' : '予報を確認できません', '']
-      : decide(rows.slice(0, 2), Date.now() < wetUntil)
+  const action =
+    blocked || past
+      ? null
+      : stale
+        ? [f ? '保存値のため判断保留' : '予報を確認できません', '']
+        : decide(rows.slice(0, 2), current && Date.now() < wetUntil)
   const alertGraphic = action?.[0]?.includes('傘') ? 'drop' : 'cloud'
   el('overview').innerHTML =
-    `<div class="conditions">${wx.pic}<strong>${fmt(r.temp, 1)}°</strong><div>${wx.name}<small><b class="hot">↑ ${fmt(d.high)}°</b>　<b class="cold">↓ ${fmt(d.low)}°</b></small></div><div class="humidity">湿度 ${fmt(r.rh)}%<small>風 ${fmt(r.speed, 1)} m/s</small></div></div>` +
+    `<div class="conditions"><div class="when">${label}の予報</div>${wx.pic}<strong>${fmt(r.temp, 1)}°</strong><div>${wx.name}<small><b class="hot">↑ ${fmt(d.high)}°</b>　<b class="cold">↓ ${fmt(d.low)}°</b></small></div><div class="humidity">湿度 ${fmt(r.rh)}%<small>風 ${fmt(r.speed, 1)} m/s</small></div></div>` +
     (action
       ? `<div class="action">${icon(alertGraphic, 25)}<div><b>${action[0]}</b><small>${action[1]}</small></div></div>`
       : '')
   el('pressureNow').innerHTML =
-    `<div><strong>気圧 ${fmt(r.pressure, 1)}</strong> hPa</div><div>現在 ${pressureSummary(r.level, r.incomplete)}</div>` +
-    (r.level === 4 && !r.incomplete
+    `<div><strong>気圧 ${fmt(r.pressure, 1)}</strong> hPa</div><div>${label} ${pressureSummary(r.level, r.incomplete)}</div>` +
+    (current && r.level === 4 && !r.incomplete
       ? ''
       : `<div class="nextEvent"><b>${q[0]}</b><small>${q[1]}</small></div>`)
   el('date').innerHTML =
-    (panel === 'pressure' ? '<span>' + dateLabel(d.date) + ' ' + jst().slice(11) + '</span> ' : '') +
+    (panel === 'pressure'
+      ? '<span>' + dateLabel(d.date) + ' ' + (current ? jst().slice(11) : r.time.slice(11)) + '</span> '
+      : '') +
     (panel !== 'pressure'
       ? ''
       : f
         ? (stale ? '保存 ' : '予報 ') +
-          (jst(f.at).slice(0, 10) === d.date ? jst(f.at).slice(11) : stamp(f.at)) +
+          (jst(f.at).slice(0, 10) === list[0].date
+            ? (index ? '今日 ' : '') + jst(f.at).slice(11)
+            : stamp(f.at)) +
           ' 取得'
         : '予報未取得')
-  el('indicators').hidden = blocked || stale
-  el('life').hidden = blocked || stale
-  if (blocked || stale) el('life').open = false
-  document.querySelector('#rail a[href="#life"]').hidden = blocked || stale
+  el('detail').innerHTML =
+    head('sun', city.name + ' ・ ' + label + 'の予報') +
+    `<div class="current">${wx.pic}<strong>${fmt(r.temp, 1)}°</strong><span>${wx.name}</span></div><p>${f ? stamp(f.at) + ' 取得' + (stale ? '（保存値）' : '') : '予報なし'}</p>` +
+    matrix([
+      ['降水 ' + interval(r), fmt(r.prob) + ' %'],
+      ['湿度', fmt(r.rh) + ' %'],
+      ['風向風速', wind(r.direction) + ' ' + fmt(r.speed, 1) + ' m/s'],
+      ['紫外線指数', fmt(r.uv, 1)],
+      ['露点', fmt(r.dew, 1) + ' °C'],
+      ['日の出 / 日の入り', (d.rise?.slice(11) || '—') + ' / ' + (d.set?.slice(11) || '—')],
+    ])
+  const l = laundry(d.rows),
+    di = discomfort(r.temp, r.rh)
+  el('indicators').innerHTML =
+    head('sun', '生活指数') +
+    `<div class="metrics"><div>${index ? '明日' : '今日'}の洗濯指数<b>${fmt(l)} <small>/ 100</small></b></div><div>不快指数<b>${fmt(di, 1)}</b></div><div>露点<b>${fmt(r.dew, 1)} <small>°C</small></b></div><div>紫外線指数<b>${fmt(r.uv, 1)}</b></div></div>` +
+    head('shirt', 'おすすめコーデ ・ ' + label) +
+    matrix(
+      clothes(r)
+        .filter(([k]) => k !== '傘')
+        .concat([['傘', action?.[0] ?? '—']])
+        .map(([k, v]) => [k, v ?? '—']),
+    )
+  el('indicators').hidden = blocked || stale || past
+  el('life').hidden = blocked || stale || past
+  if (blocked || stale || past) el('life').open = false
+  document.querySelector('#rail a[href="#life"]').hidden = blocked || stale || past
 }
 function refreshSafety() {
   showAlerts(city, bulletin, warningIssue)
@@ -245,11 +284,8 @@ function render() {
     t = now(),
     list = days(f, t.slice(0, 10)),
     d = list[activeDay]
-  const r = list[0].rows[Number(t.slice(11, 13))]
-  const wx = weather(r.code, t < list[0].rise || t >= list[0].set, 42)
   el('place').textContent = city.name
   el('region').textContent = city.pref
-  el('date').textContent = panel === 'track' ? '雨量・降雪量' : panel === 'radar' ? '' : dateLabel(d.date)
   document.title = city.name + 'の天気 | そらチャート'
   const stale = forecastStale(f)
   const stamp = f ? jst(f.at).slice(5).replace('T', ' ') : ''
@@ -257,17 +293,6 @@ function render() {
   el('timestamp').textContent =
     (f ? (stale || loading ? '保存 ' : '更新 ') + stamp : '') + (loading ? ' 取得中…' : '')
   el('refresh').disabled = loading
-  el('detail').innerHTML =
-    head('sun', city.name + ' ・ 現在の予報') +
-    `<div class="current">${wx.pic}<strong>${fmt(r.temp, 1)}°</strong><span>${wx.name}</span></div><p>${f ? stamp + ' 更新' + (stale ? '（保存値）' : '') : '予報なし'}</p>` +
-    matrix([
-      ['降水 ' + interval(r), fmt(r.prob) + ' %'],
-      ['湿度', fmt(r.rh) + ' %'],
-      ['風向風速', wind(r.direction) + ' ' + fmt(r.speed, 1) + ' m/s'],
-      ['紫外線指数', fmt(r.uv, 1)],
-      ['露点', fmt(r.dew, 1) + ' °C'],
-      ['日の出 / 日の入り', (list[0].rise?.slice(11) || '—') + ' / ' + (list[0].set?.slice(11) || '—')],
-    ])
   overview(list)
   if (panel === 'pressure') {
     const values =
@@ -280,32 +305,12 @@ function render() {
                 .filter(valid) || [],
           )
         : []
-    chart(d, t, selection, values)
+    chart(d, t, selection, values, () => overview(list))
   } else {
     chosenTime = null
     el('compare').innerHTML = ''
   }
   week(list)
-  const l = laundry(list[0].rows),
-    di = discomfort(r.temp, r.rh)
-  el('indicators').innerHTML =
-    head('sun', '生活指数') +
-    `<div class="metrics"><div>今日の洗濯指数<b>${fmt(l)} <small>/ 100</small></b></div><div>不快指数<b>${fmt(di, 1)}</b></div><div>露点<b>${fmt(r.dew, 1)} <small>°C</small></b></div><div>紫外線指数<b>${fmt(r.uv, 1)}</b></div></div>` +
-    head('shirt', 'おすすめコーデ ・ 現在') +
-    matrix(
-      clothes(r)
-        .filter(([k]) => k !== '傘')
-        .concat([
-          [
-            '傘',
-            decide(
-              list.flatMap((d) => d.rows).slice(+t.slice(11, 13), +t.slice(11, 13) + 2),
-              Date.now() < wetUntil,
-            )[0],
-          ],
-        ])
-        .map(([k, v]) => [k, v ?? '—']),
-    )
   watch()
   diagnostics()
 }
@@ -781,6 +786,7 @@ function setup() {
   for (const [i, k] of ['today', 'tomorrow'].entries())
     el(k).onclick = () => {
       resetSelection()
+      el('scroll').dataset.date = ''
       activeDay = i
       el('today').classList.toggle('on', i === 0)
       el('tomorrow').classList.toggle('on', i === 1)

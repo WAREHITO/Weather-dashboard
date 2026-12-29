@@ -46,7 +46,12 @@ def check(browser):
                     if k.startswith("pressure_msl"):
                         v[:24]=[1015]*24
                         v[24:48]=[1015,1015.4,1015.9,1016,1016.4,1017,1017.5,1018,1018.3,1018.2,1017.8,1017.3,1016.8,1016.1,1015.2,1013.8,1012.5,1011.5,1009.6,1007.5,1006.3,1005.8,1006.5,1007.6]
-                    if k.startswith("precipitation_probability"):v[35]=80
+                    if k.startswith("temperature_2m"):v[57:59]=[8,9]
+                    if k.startswith("weather_code"):v[57:59]=[61,61]
+                    if k.startswith("precipitation_probability"):v[35]=v[58]=80
+                    elif k.startswith("precipitation_"):
+                        v[49:73]=[0]*24
+                        v[58:60]=[1.5,1.2]
             return route.fulfill(json=d,headers=CORS)
         return route.abort()
     from base64 import b64decode
@@ -65,6 +70,23 @@ def check(browser):
     expect(loc('#pressureNow')).to_contain_text("12時から気圧 警戒")
     expect(loc('#station')).to_contain_text('テスト地点')
     assert loc('.band').count()==loc('.band .charm').count()
+    expect(loc('.conditions strong')).to_have_text("21.5°")
+    page.click('#tomorrow')
+    expect(loc('.when')).to_have_text("明日 9時の予報")
+    expect(loc('#date')).to_contain_text('6/2')
+    expect(loc('.conditions strong')).to_have_text("8.0°")
+    expect(loc('.conditions')).to_contain_text("雨")
+    expect(loc('.action')).to_contain_text("9–10時の降水確率 80%")
+    expect(loc('#pressureNow')).to_contain_text("明日 9時")
+    expect(loc('#quote')).to_contain_text("09:00")
+    page.click('#later')
+    expect(loc('.when')).to_have_text("明日 10時の予報")
+    expect(loc('.conditions strong')).to_have_text("9.0°")
+    page.click('#today')
+    expect(loc('.when')).to_have_text("現在の予報")
+    expect(loc('.conditions strong')).to_have_text("21.5°")
+    expect(loc('.hourStep')).to_have_count(168)
+    expect(loc('.rainWindow').nth(1)).to_contain_text("雨 9–11時")
     for w in [390,320,430,1440,390]:
         page.set_viewport_size({"width":w,"height":920 if w>900 else 844})
         shot('m'+str(w))
@@ -92,6 +114,11 @@ def check(browser):
     page.click('#dock [data-page=weekly]')
     expect(loc('.weekList summary')).to_have_count(7)
     expect(loc('#overview')).to_be_hidden()
+    loc('.weekList summary').nth(1).click()
+    wet=loc('.hourStrip').nth(1).locator('.hourStep').nth(9)
+    expect(wet).to_be_in_viewport(ratio=0.9)
+    expect(wet).to_contain_text('1.5')
+    loc('.weekList summary').nth(1).click()
     loc('.weekList summary').first.click()
     expect(loc('.weekBody').first).to_contain_text("警戒")
     shot("week")

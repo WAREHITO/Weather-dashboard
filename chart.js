@@ -1,8 +1,9 @@
-import { el, fmt, signed, tone, dateLabel } from './shared.js?v=4.1'
-import { valid, wind, jst } from './weather.js?v=4.1'
-import { weather, icon } from './icons.js?v=4.1'
-import { statuses, charm, pressureSummary } from './pressure.js?v=4.1'
-import { segments, interval } from './decision.js?v=4.1'
+import { el, fmt, signed, tone, dateLabel } from './shared.js?v=4.2'
+import { valid, wind, jst } from './weather.js?v=4.2'
+import { weather, icon } from './icons.js?v=4.2'
+import { statuses, charm, pressureSummary } from './pressure.js?v=4.2'
+import { trend, windows, summaryText, timeline, nightAt } from './outlook.js?v=4.2'
+import { segments, interval } from './decision.js?v=4.2'
 
 const dataRows = [
   ['天気', '', (r) => weather(r.code, r.night, 24).pic],
@@ -53,16 +54,16 @@ let locked
 export function resetSelection() {
   locked = null
 }
-export function chart(day, now, selected, comparison = []) {
-  const rows = day.rows.map((r) => ({
-    ...r,
-    night:
-      day.rise && day.set
-        ? r.time < day.rise || r.time >= day.set
-        : +r.time.slice(11, 13) < 6 || +r.time.slice(11, 13) >= 18,
-  }))
+export function focusHour(day, current) {
+  const pin = day.rows.findIndex((row) => row.time === locked)
+  if (pin !== -1) return pin
+  const hour = day.rows.findIndex((row) => row.time === current)
+  return hour === -1 ? 9 : hour
+}
+export function chart(day, now, selected, comparison = [], onPin = () => {}) {
+  const rows = day.rows.map((r) => ({ ...r, night: nightAt(day, r) }))
   const here = rows.findIndex((r) => r.time === now)
-  const init = Math.max(here, 0)
+  const init = here === -1 ? 9 : here
   const scroll = el('scroll'),
     grid = el('grid')
   const compact = document.body.classList.contains('compact')
@@ -195,6 +196,7 @@ export function chart(day, now, selected, comparison = []) {
   const show = (i) => {
     i = Math.max(0, Math.min(23, i))
     locked = rows[i].time
+    onPin()
     active = -1
     inspect(i)
     const cell = el('hourly').children[i + 1],
@@ -228,6 +230,7 @@ export function chart(day, now, selected, comparison = []) {
       return
     } else if (e.key === 'Escape') {
       locked = null
+      onPin()
       active = -1
       inspect(init)
       return
@@ -253,8 +256,16 @@ export function chart(day, now, selected, comparison = []) {
 export function week(days) {
   const root = el('weekly')
   const open = new Set([...root.querySelectorAll('details[open]')].map((d) => d.dataset.date))
+  const offsets = new Map(
+    [...root.querySelectorAll('details[open] .hourStrip')].map((n) => [
+      n.closest('details').dataset.date,
+      n.scrollLeft,
+    ]),
+  )
+  const temps = days.flatMap((d) => d.rows.map((r) => r.temp)).filter(valid)
+  const scale = [Math.min(...temps), Math.max(...temps)]
   root.innerHTML =
-    `<h2>${icon('calendar')}週間予報</h2><p>最高 / 最低・最高の前日差・最大降水確率</p><div class="weekList">` +
+    `<h2>${icon('calendar')}週間予報</h2><p>最高 / 最低・最高の前日差　｜　日最大降水確率・気温の推移</p><div class="weekList">` +
     days
       .map((d, i) => {
         const groups = segments(d.rows),
@@ -262,15 +273,31 @@ export function week(days) {
         const rise = groups.some((g) => g.level === 1) && d.level > 1
         const wx = weather(d.code)
         const incomplete = d.rows.some((r) => r.probCount < 3 || !valid(r.prob))
+        const periods = windows(d.rows)
         return `<details data-date="${d.date}" ${open.has(d.date) ? 'open' : ''}><summary>
-   <span class="weekDate">${i === 0 ? '今日' : i === 1 ? '明日' : dateLabel(d.date)}</span>${wx.pic}
-   <span><b class="hot">${fmt(d.high)}°</b> / <b class="cold">${fmt(d.low)}°</b></span>
-   <span class="${tone(d.diff)}">${signed(d.diff)}°</span><span>降水 ${fmt(d.prob)}%${incomplete ? '*' : ''}</span>
-   <span class="weekPressure">${pressureSummary(d.level, d.incomplete)} ${peak ? peak.start + '時〜' : ''} ${rise ? '・気圧 ↑ 上昇注意あり' : ''}</span>
-   </summary><div class="weekBody"><b>${dateLabel(d.date)}　${wx.name}　気圧の時間帯</b>
-   ${groups.map((g) => '<div>' + g.start + '–' + g.end + '時 ' + pressureSummary(g.level, g.partial) + '</div>').join('')}
-   ${i < 2 ? '<button data-day="' + i + '">この日のチャートへ</button>' : ''}</div></details>`
+       <span class="weekDate">${i === 0 ? '今日' : i === 1 ? '明日' : dateLabel(d.date)}</span>${wx.pic}
+       <span class="minmax"><b class="hot">${fmt(d.high)}°</b> / <b class="cold">${fmt(d.low)}°</b></span>
+       <span class="${tone(d.diff)}">${signed(d.diff)}°</span>
+       <span class="chance">降水 ${fmt(d.prob)}%${incomplete ? '*' : ''}</span>
+       <span class="rainWindow ${periods.length ? 'wet' : ''}">${summaryText(d.rows, periods)}</span>
+       <span class="miniTrend">${trend(d.rows, scale)}</span>
+       <span class="weekPressure">${pressureSummary(d.level, d.incomplete)} ${peak ? peak.start + '時〜' : ''} ${rise ? '・気圧 ↑ 上昇注意あり' : ''}</span>
+      </summary><div class="weekBody">
+      ${timeline(d, periods)}
+      <div class="weekPhase"><b>気圧の時間帯</b>${groups.map((g) => '<span>' + g.start + '–' + g.end + '時 ' + pressureSummary(g.level, g.partial) + '</span>').join('')}</div>
+      ${i < 2 ? '<button data-day="' + i + '">この日のチャートへ →</button>' : ''}</div></details>`
       })
       .join('') +
-    '</div><p>* 一部欠測　— データなし</p>'
+    '</div><p>降水量 0.1 mm/h 以上の予測を1時間単位で表示　* 一部欠測　— データなし</p>'
+  for (const details of root.querySelectorAll('details')) {
+    const strip = details.querySelector('.hourStrip')
+    if (details.open) strip.scrollLeft = offsets.get(details.dataset.date) ?? 0
+    details.ontoggle = () => {
+      if (!details.open || offsets.has(details.dataset.date)) return
+      // Show the first wet hour with context on narrow screens.
+      strip.scrollLeft = (Math.max(0, Number(strip.dataset.start) - 2) * strip.scrollWidth) / 24
+      if (strip.getBoundingClientRect().bottom > innerHeight - el('dock').offsetHeight)
+        details.scrollIntoView({ block: 'start' })
+    }
+  }
 }

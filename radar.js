@@ -1,5 +1,5 @@
-import { jst } from './weather.js?v=4.1'
-import { request } from './shared.js?v=4.1'
+import { jst } from './weather.js?v=4.2'
+import { request } from './shared.js?v=4.2'
 
 export const root = 'https://www.jma.go.jp/bosai/jmatile/data/nowc/'
 export const catalogs = ['targetTimes_N1.json', 'targetTimes_N2.json'].map((file) => root + file)

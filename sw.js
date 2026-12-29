@@ -1,4 +1,4 @@
-const release = '4.1'
+const release = '4.2'
 const version = 'sora-v' + release
 const scope = self.registration.scope
 const entry = new URL('./?v=' + release, scope).href
@@ -14,6 +14,8 @@ const staticFiles = [
 ]
 const code = [
   'decision.js',
+  'outlook.js',
+  'outlook.css',
   'alerts.js',
   'coverage.js',
   'dashboard.css',

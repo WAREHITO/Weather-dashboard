@@ -1,6 +1,6 @@
-import { warningNames, jst } from './weather.js?v=4.1'
-import { excluded } from './coverage.js?v=4.1'
-import { escapeText as esc, el } from './shared.js?v=4.1'
+import { warningNames, jst } from './weather.js?v=4.2'
+import { excluded } from './coverage.js?v=4.2'
+import { escapeText as esc, el } from './shared.js?v=4.2'
 
 const types = ['大雨', '土砂災害', '高潮', '暴風・風雪', '波浪', '大雪', 'その他']
 const codes = [

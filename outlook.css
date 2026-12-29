@@ -1,0 +1,231 @@
+.when {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--line);
+  flex-basis: 100%;
+  margin-bottom: -6px;
+}
+#main .conditions {
+  row-gap: 6px;
+}
+#main .conditions .humidity {
+  margin-inline-start: auto;
+}
+.weekList summary {
+  grid-template-columns: minmax(86px, 1fr) 34px 1fr 0.7fr 0.95fr minmax(120px, 1.6fr) minmax(
+      72px,
+      1.2fr
+    ) minmax(236px, 2.9fr);
+  gap: 10px;
+  padding: 12px 18px;
+}
+.weekList summary .minmax,
+.weekList summary .chance {
+  white-space: nowrap;
+}
+#weekly .miniTrend svg {
+  width: 100%;
+  height: 32px;
+  overflow: visible;
+}
+.miniTrend,
+.rainWindow,
+.hourChance {
+  color: var(--muted);
+}
+.miniTrend {
+  color: var(--line);
+  margin-inline: 8px;
+  min-width: 0;
+}
+.rainWindow {
+  font-size: 0.88rem;
+}
+.rainWindow.wet,
+.hourChance,
+.dailyHeader span {
+  color: var(--line);
+  font-weight: 600;
+}
+.weekBody {
+  padding: 14px 18px;
+  background: var(--panel);
+  border-block: 1px solid var(--grid);
+}
+.weekList .weekBody > div {
+  max-width: none;
+  gap: 8px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.dailyHeader {
+  font-size: 1rem;
+  padding-bottom: 6px;
+}
+.dailyHeader span {
+  margin-left: auto;
+}
+.weekBody .dailyPlot {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  font-size: 0.88rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--grid);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 0 0 12px;
+}
+.hourStrip {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.dayCanvas {
+  min-width: calc(24 * 3.25rem);
+  background: linear-gradient(to right, transparent calc(100% - 1px), var(--grid) 0) 0 0 / calc(100% / 24)
+    100%;
+}
+.tempPlot {
+  height: 70px;
+  position: relative;
+  color: var(--line);
+}
+.tempPlot i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  background: var(--panel);
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.rainPlot,
+.stepList {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+}
+.rainPlot {
+  height: 36px;
+  align-items: end;
+  border-bottom: 1px solid var(--grid);
+}
+.rainPlot span {
+  width: 52%;
+  justify-self: center;
+  background: #478cde;
+  border-radius: 3px 3px 0 0;
+}
+.rainPlot .noAmount {
+  height: 30px;
+  background: repeating-linear-gradient(135deg, var(--grid) 0 3px, transparent 3px 6px);
+}
+.axisNames,
+.hourStep {
+  display: grid;
+  grid-template-rows: repeat(5, 2rem);
+  place-items: center;
+}
+.axisNames {
+  grid-template-rows: 70px 36px repeat(5, 2rem);
+  color: var(--muted);
+  border-right: 1px solid var(--grid);
+  text-align: center;
+  font-size: 0.82rem;
+}
+.hourStep:hover {
+  background: var(--tint);
+}
+.weekPhase > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 10px;
+  font-size: 0.875rem;
+}
+.weekPhase b:first-child {
+  font-weight: 600;
+}
+.weekBody button {
+  padding-inline: 0;
+}
+@media (max-width: 1520px) {
+  .weekList summary {
+    grid-template-columns: 105px 32px 1fr 0.7fr 1fr 1.7fr 1.25fr;
+  }
+  .weekPressure {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 959px) {
+  .weekList summary {
+    grid-template-columns: auto 26px 1fr auto auto;
+    gap: 8px 6px;
+    padding: 12px 14px;
+  }
+  .weekList .rainWindow {
+    grid-column: 1/4;
+  }
+  .weekList .miniTrend {
+    grid-column: 4/-1;
+    margin: 0;
+  }
+  .weekList .weekPressure {
+    grid-column: 1/-1;
+  }
+  .weekBody {
+    padding: 10px;
+  }
+  .dailyHeader span {
+    margin-left: 0;
+  }
+  .weekPhase > b {
+    width: 100%;
+  }
+  #main .when {
+    font-size: 0.84rem;
+    margin-bottom: -3px;
+  }
+  #main .conditions {
+    padding-block: 4px 8px;
+  }
+  #main .conditions strong {
+    font-size: 2rem;
+  }
+}
+@media (max-width: 375px) {
+  .weekList summary {
+    font-size: 0.82rem;
+    gap: 7px 4px;
+    padding-inline: 8px;
+  }
+  .weekList .rainWindow {
+    font-size: 0.82rem;
+  }
+  .weekList .weekDate {
+    font-size: 0.8rem;
+  }
+  .weekList .minmax {
+    white-space: normal;
+  }
+}
+
+.weekList .weekBody > .daySamples {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 35rem;
+  margin: 0 0 12px;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.daySamples b {
+  color: var(--text);
+  white-space: nowrap;
+}
+@media (max-width: 460px) {
+  .daySamples b {
+    display: block;
+    font-size: 1rem;
+  }
+}

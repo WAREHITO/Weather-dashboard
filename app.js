@@ -1,10 +1,10 @@
-import { glance, watchTrend, nextPressure } from './glance.js?v=5.0'
-import { assessWarnings, showAlerts, announce, stamp } from './alerts.js?v=5.0'
-import { decide, upcoming, interval } from './decision.js?v=5.0'
-import { initPollen } from './pollen.js?v=5.0'
-import { showRadar, stopRadar } from './radar-view.js?v=5.0'
-import { meteo } from './meteo.js?v=5.0'
-import { applyPressure, pressureSummary } from './pressure.js?v=5.0'
+import { glance, watchTrend, nextPressure } from './glance.js?v=5.0.1'
+import { assessWarnings, showAlerts, announce, stamp } from './alerts.js?v=5.0.1'
+import { decide, upcoming, interval } from './decision.js?v=5.0.1'
+import { initPollen } from './pollen.js?v=5.0.1'
+import { showRadar, stopRadar } from './radar-view.js?v=5.0.1'
+import { meteo } from './meteo.js?v=5.0.1'
+import { applyPressure, pressureSummary } from './pressure.js?v=5.0.1'
 import {
   el,
   fmt,
@@ -15,7 +15,7 @@ import {
   dateLabel,
   failureReason,
   logFailure,
-} from './shared.js?v=5.0'
+} from './shared.js?v=5.0.1'
 import {
   names,
   jst,
@@ -31,11 +31,11 @@ import {
   laundry,
   clothes,
   discomfort,
-} from './weather.js?v=5.0'
-import { nightAt, dayPressure } from './outlook.js?v=5.0'
-import { chart, week, focusHour, resetSelection } from './chart.js?v=5.0'
-import { icon, weather } from './icons.js?v=5.0'
-import { showTrack, stopTrack } from './track.js?v=5.0'
+} from './weather.js?v=5.0.1'
+import { nightAt, dayPressure } from './outlook.js?v=5.0.1'
+import { chart, week, focusHour, resetSelection } from './chart.js?v=5.0.1'
+import { icon, weather } from './icons.js?v=5.0.1'
+import { showTrack, stopTrack } from './track.js?v=5.0.1'
 
 const store = {
   get(k, def = null) {

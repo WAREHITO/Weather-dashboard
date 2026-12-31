@@ -1,8 +1,8 @@
-import { statuses } from './pressure.js?v=5.0'
-import { valid, clothes, addHours } from './weather.js?v=5.0'
-import { fmt } from './shared.js?v=5.0'
-import { icon } from './icons.js?v=5.0'
-import { windows } from './outlook.js?v=5.0'
+import { statuses } from './pressure.js?v=5.0.1'
+import { valid, clothes, addHours } from './weather.js?v=5.0.1'
+import { fmt } from './shared.js?v=5.0.1'
+import { icon } from './icons.js?v=5.0.1'
+import { windows } from './outlook.js?v=5.0.1'
 
 function when(time, today) {
   const date = time.slice(0, 10)
@@ -53,12 +53,15 @@ export function turning(rows, today) {
   ]
 }
 export function nextPressure(rows, today) {
-  const r = rows[0]
-  if (!valid(r.level) || r.incomplete) return ''
+  let previous = rows[0]
+  if (!valid(previous?.level) || previous.incomplete) return ''
   const near = rows.slice(1, 49)
   for (const t of near) {
     if (!valid(t.level) || t.incomplete) return ''
-    if (t.level >= 2 && t.level > r.level) return when(t.time, today) + 'から気圧 ' + statuses[t.level].name
+    if (t.level >= 2 && t.level > previous.level)
+      return when(t.time, today) + 'から気圧 ' + statuses[t.level].name
+    // An improvement can be followed by a new worsening below the initial level.
+    previous = t
   }
   return ''
 }

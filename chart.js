@@ -1,10 +1,10 @@
-import { pane, weekRange } from './glance.js?v=5.0'
-import { el, fmt, signed, tone, dateLabel } from './shared.js?v=5.0'
-import { valid, wind, jst } from './weather.js?v=5.0'
-import { weather, icon } from './icons.js?v=5.0'
-import { statuses, charm, pressureSummary } from './pressure.js?v=5.0'
-import { trend, windows, summaryText, timeline, nightAt } from './outlook.js?v=5.0'
-import { segments, interval } from './decision.js?v=5.0'
+import { pane, weekRange } from './glance.js?v=5.0.1'
+import { el, fmt, signed, tone, dateLabel } from './shared.js?v=5.0.1'
+import { valid, wind, jst } from './weather.js?v=5.0.1'
+import { weather, icon } from './icons.js?v=5.0.1'
+import { statuses, charm, pressureSummary } from './pressure.js?v=5.0.1'
+import { trend, windows, summaryText, timeline, nightAt } from './outlook.js?v=5.0.1'
+import { segments, interval } from './decision.js?v=5.0.1'
 
 const dataRows = [
   ['天気', '', (r) => weather(r.code, r.night, 24).pic],

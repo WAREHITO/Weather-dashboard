@@ -1,5 +1,5 @@
-import { el, request, failureReason } from './shared.js?v=5.0'
-import { icon } from './icons.js?v=5.0'
+import { el, request, failureReason } from './shared.js?v=5.0.1'
+import { icon } from './icons.js?v=5.0.1'
 import {
   catalogs,
   firstEcho,
@@ -13,9 +13,9 @@ import {
   project,
   viewport,
   palette,
-} from './radar.js?v=5.0'
+} from './radar.js?v=5.0.1'
 
-import { jst } from './weather.js?v=5.0'
+import { jst } from './weather.js?v=5.0.1'
 const markup = `
 <div id="arrival"><div><small id="atPlace"></small><strong role="status" id="arrivalText">降水域を確認中…</strong></div><button id="jumpEcho" hidden>地図で見る</button><button id="retryEcho" hidden>再取得</button></div>
 <div id="radarReceipt" class="receipt"></div><div class="radarMap">
